@@ -289,11 +289,11 @@ body.moding #toast{bottom:auto;top:150px}
 <div id="feed"></div>
 
 <div id="nav" class="glass hidden">
-  <h4>공간 바로가기 · 검수용</h4>
-  <button data-go="xroom"><span class="dot" style="background:#e7e5ea;border:1px solid #bbb"></span>X ROOM<small>메인 입장</small></button>
-  <button data-go="goodbye"><span class="dot" style="background:#d8b884"></span>GOODBYE ROOM<small>A</small></button>
-  <button data-go="delete"><span class="dot" style="background:#a3121f"></span>DELETE ROOM<small>B</small></button>
-  <button data-go="archive"><span class="dot" style="background:#f2e6d2;border:1px solid #c9b48f"></span>THE ARCHIVE<small>마지막 전시장</small></button>
+  <h4>공간 바로가기</h4>
+  <button data-go="xroom"><span class="dot" style="background:#e7e5ea;border:1px solid #bbb"></span>X ROOM</button>
+  <button data-go="goodbye"><span class="dot" style="background:#d8b884"></span>GOODBYE ROOM</button>
+  <button data-go="delete"><span class="dot" style="background:#a3121f"></span>DELETE ROOM</button>
+  <button data-go="archive"><span class="dot" style="background:#f2e6d2;border:1px solid #c9b48f"></span>THE ARCHIVE</button>
 </div>
 
 <div id="gallery" class="glass hidden"></div>
@@ -460,7 +460,8 @@ function clean(s, max) {
   return s.trim();
 }
 const BID_KEY = 'bid';
-const Server = { get() { let s = 1; try { s = +localStorage.getItem('xr:server') || 1; } catch (e) { } return Math.min(10, Math.max(1, s | 0)); }, set(s) { try { localStorage.setItem('xr:server', String(s)); } catch (e) { } } };
+const SERVER_N = 3; // X룸 서버 수
+const Server = { get() { let s = 1; try { s = +localStorage.getItem('xr:server') || 1; } catch (e) { } s = s | 0; return s >= 1 && s <= SERVER_N ? s : 1; }, set(s) { try { localStorage.setItem('xr:server', String(s)); } catch (e) { } } };
 /* 매일 자정(한국 시간) 초기화되는 기록은 날짜가 붙은 칸에 저장 → 0시가 되면 새 칸에서 시작 */
 const kstDay = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 const dayCol = base => base + '@' + kstDay();
@@ -1497,7 +1498,7 @@ const easeBack = k => { const c = 1.7; return 1 + (c + 1) * Math.pow(k - 1, 3) +
    - 편지·꽃·낙서 등은 지금 접속해 있는 사람끼리 주고받고, 새로 들어온 사람에게 최근 기록을 넘겨줌.
    ===================================================================== */
 const P2P = {
-  APP: 'xroom-7am-breakfast-club-2026', MAX: 100, SERVERS: 10,
+  APP: 'xroom-7am-breakfast-club-2026', MAX: 100, get SERVERS() { return SERVER_N; },
   room: null, key: null, shard: 1, peers: new Map(), active: false, last: null, gen: 0,
   available() { return !!(window.Trystero && window.RTCPeerConnection); },
   async leave() {
@@ -1514,8 +1515,9 @@ const P2P = {
       const s = ((start - 1 + k) % this.SERVERS) + 1;
       if (gen !== this.gen) return;
       const ok = await this._try(key, s, gen);
-      if (ok) { if (s !== start) { Server.set(s, true); toast(`${start}번 서버가 가득 차서 ${s}번 서버로 들어왔어요`); } updateOnline(); return; }
+      if (ok) { if (s !== start) { Server.set(s, true); toast(`R${start}이 가득 차서 R${s}로 들어왔어요`); if (typeof Lobby !== 'undefined') Lobby.announce(); } updateOnline(); return; }
     }
+    if (gen === this.gen) toast('모든 X룸이 가득 찼어요. 잠시 혼자 둘러보다가 자리가 나면 함께 보여요', 3600);
   },
   _try(key, s, gen) {
     return new Promise(resolve => {
@@ -1524,13 +1526,14 @@ const P2P = {
       this.room = room; this.shard = s; this.peers = new Map();
       const pres = room.makeAction('pres');
       this.pres = pres;
-      pres.onMessage((data, ctx) => { if (!data || typeof data !== 'object') return; this.peers.set(ctx.peerId, { presence: data, t: Date.now() }); this.emit(); });
+      pres.onMessage((data, ctx) => { if (this.room !== room || !data || typeof data !== 'object') return; this.peers.set(ctx.peerId, { presence: data, t: Date.now() }); this.emit(); });
       room.onPeerJoin(({ peerId }) => {
+        if (this.room !== room) return;
         if (!this.peers.has(peerId)) this.peers.set(peerId, { presence: {}, t: Date.now() });
         if (this.last) pres.send(this.last, { target: peerId }).catch(() => { });
         updateOnline();
       });
-      room.onPeerLeave(({ peerId }) => { this.peers.delete(peerId); this.emit(); });
+      room.onPeerLeave(({ peerId }) => { if (this.room !== room) return; this.peers.delete(peerId); this.emit(); });
       // capacity check after a short discovery window
       setTimeout(async () => {
         if (gen !== this.gen) { resolve(true); return; }
@@ -1558,7 +1561,7 @@ const Lobby = {
     try {
       const room = Trystero.joinRoom({ appId: P2P.APP }, 'lobby');
       this.room = room; this.act = room.makeAction('lp'); this.evt = room.makeAction('evt'); this.sync = room.makeAction('sync');
-      this.act.onMessage((d, ctx) => { const r = +(d && d.r); if (r >= 1 && r <= 10) this.map.set(ctx.peerId, r); });
+      this.act.onMessage((d, ctx) => { const r = +(d && d.r); if (r >= 1 && r <= SERVER_N) this.map.set(ctx.peerId, r); });
       this.evt.onMessage(data => Net.ingest(data, false));
       this.sync.onMessage(data => { if (Array.isArray(data)) data.slice(0, 20000).forEach(d => Net.ingest(d, true)); });
       room.onPeerJoin(({ peerId }) => {
@@ -1708,18 +1711,18 @@ function makeNPC(kind) {
     U.upper.add(mesh(roundedBox(.15, .42, .03, .02, 1), clay('#18171a'), [0, .86, .3], { cast: false }));
   }
   // 영화 속 인물 표시: 이름표 + 발밑의 은은한 빛
-  const tag = npcTag(NPC_INFO[kind].name); tag.position.y = 2.55; ch.add(tag);
+  const tag = npcTag(NPC_INFO[kind].name); tag.position.y = 2.5; ch.add(tag); ch.userData.tag = tag;
   const halo = mesh(new THREE.RingGeometry(.55, .78, 40), additive('#ffd98a', .5), [0, .03, 0], { rot: [-Math.PI / 2, 0, 0], cast: false, receive: false }); ch.add(halo); U.halo = halo;
   return ch;
 }
 function npcTag(name) {
-  const t = canvasTex(256, 80, g => {
-    const r = 30; g.fillStyle = 'rgba(92,28,40,.92)'; g.beginPath(); g.moveTo(r + 6, 8); g.arcTo(250, 8, 250, 72, r); g.arcTo(250, 72, 6, 72, r); g.arcTo(6, 72, 6, 8, r); g.arcTo(6, 8, 250, 8, r); g.fill();
-    g.strokeStyle = '#e8c77a'; g.lineWidth = 3; g.stroke();
-    g.fillStyle = '#e8c77a'; g.font = '700 26px "Noto Sans KR"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('✦ ' + name + ' ✦', 128, 41);
+  const t = canvasTex(160, 52, g => {
+    const r = 20; g.fillStyle = 'rgba(92,28,40,.9)'; g.beginPath(); g.moveTo(r + 3, 4); g.arcTo(157, 4, 157, 48, r); g.arcTo(157, 48, 3, 48, r); g.arcTo(3, 48, 3, 4, r); g.arcTo(3, 4, 157, 4, r); g.fill();
+    g.strokeStyle = '#e8c77a'; g.lineWidth = 2; g.stroke();
+    g.fillStyle = '#f0d08a'; g.font = '700 24px "Noto Sans KR"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('✦ ' + name + ' ✦', 80, 27);
   });
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false, sizeAttenuation: false }));
-  s.scale.set(.13, .04, 1); s.renderOrder = 9; return s;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false, sizeAttenuation: false, opacity: .35 }));
+  s.scale.set(.072, .0234, 1); s.renderOrder = 9; return s;
 }
 
 function addNPCs(S, key) {
@@ -1735,6 +1738,7 @@ function addNPCs(S, key) {
       const want = d < 6 ? Math.atan2(dx, dz) : rot;
       let df = want - face; df = Math.atan2(Math.sin(df), Math.cos(df)); face += df * Math.min(1, dt * 4); ch.rotation.y = face;
       bubble.visible = d < 4.5 && !state.ui;
+      if (ch.userData.tag) { const tg = clamp(1 - (d - 4) / 8, .3, 1); ch.userData.tag.material.opacity += (tg - ch.userData.tag.material.opacity) * Math.min(1, dt * 5); }
       if (d < 4.5 && !wave) { wave = 1; triggerEmote(ch, 'wave'); } if (d > 7) wave = 0;
       animateCharacter(ch, dt, t, false); if (ch.userData.halo) ch.userData.halo.material.opacity = .32 + Math.sin(t * 2 + x) * .12;
     });
@@ -2131,7 +2135,9 @@ function buildGoodbye() {
   S.updates.push((dt, t) => FL.update(t));
   // base flowers (default objects so the garden never looks empty)
   // 기본으로 심겨 있는 튤립 줄 (정원이 비어 보이지 않도록)
-  GB.beds.forEach((b, i) => { const [bx, bz, w, d] = b, nx = Math.floor(w / .5), nz = Math.floor(d / .6); for (let a = 0; a < nx; a++) for (let c = 0; c < nz; c++) { if (hashN('bf' + i, a * 7 + c) < .35) continue; FL.add(bx - w / 2 + .3 + a * (w - .6) / (nx - 1), bz - d / 2 + .4 + c * (d - .8) / (nz - 1), 0, (i * 2 + a + c) % 7, -99); } });
+  // 기본 꽃: 화단마다 여러 종류·색을 듬성듬성 (방문자가 심을 자리를 남겨둠)
+  GB.beds.forEach((b, i) => { const [bx, bz, w, d] = b; let sd = 9301 + i * 4973; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    for (let q = 0; q < 5; q++) { const k = Math.floor(r() * 5), c = Math.floor(r() * 7), cx = bx - w / 2 + .45 + r() * (w - .9), cz = bz - d / 2 + .45 + r() * (d - .9); FL.add(cx, cz, k, c, -99); if (r() < .5) FL.add(clamp(cx + .34, bx - w / 2 + .3, bx + w / 2 - .3), clamp(cz + .2, bz - d / 2 + .3, bz + d / 2 - .3), k, c, -99); } });
   S.subs.push(Net.listen(GB.FLOWERS, { limit: 1000 }, {
     added(doc, initial) {
       const b = GB.beds[doc.b | 0]; if (!b) return;
@@ -2483,7 +2489,7 @@ const DL = {
   BURNS: 'del/v1/burns', NOTES: 'del/v1/notes', get DARTS() { return dayCol('del/v1/darts'); }, get STROKES() { return dayCol('del/v1/strokes'); },
   noteCols: ['#1a1416', '#7a1c22', '#2b3a67', '#2f5d3a', '#5a2a6b', '#c9a227'],
   pit: [-12.2, -11.8], pitScale: 2.05,
-  board: { R: 1.6, y: 3.6, wallZ: -19.75, list: [[8, -19.35], [12.2, -19.35], [16.4, -19.35]], throwD: 6.4, lb: -6.6 },
+  board: { R: 1.6, y: 3.6, wallZ: -19.75, list: [[8.9, -19.35], [12.9, -19.35], [16.9, -19.35]], throwD: 6.4, lb: -6.6 },
   wall: { w: 36.5, h: 7.4, y: 4.05, x: 20.7, zc: 1.2, cw: 2880, ch: 584 },
   ink: ['#ff3d5f', '#ffd23f', '#3df5ff', '#b56bff', '#7dff6b', '#ff8a3d', '#ffffff', '#ff6ab0', '#111111'],
   stamps: ['♥', '✕', '★', '💔', '☠', 'BYE', 'X', 'NO!'],
@@ -2532,8 +2538,8 @@ function buildDelete() {
     lay([[0, .6], [1.5, -4], [-1.3, -9.5], [.8, -14.2], [0, -16.6]], 3);            // 중앙 → 출구
     lay([[-2.7, 2.2], [-5.4, .4], [-7, -2.6], [-7.6, -5.6]], 2);                     // 소각로
     lay([[-2.9, 5.6], [-6.2, 7.2], [-8.3, 10.6], [-8.6, 14.2], [-9.4, 17.6]], 2);    // 데스노트 작성대
-    lay([[2.7, 2.1], [5.6, -1.4], [8.4, -6], [11.6, -9.4], [12.4, -11.6]], 2);       // 다트
-    lay([[8.4, -11.8], [16.4, -11.8]], 1);
+    lay([[2.7, 2.1], [5.6, -1.4], [8.6, -6], [12, -9.4], [12.9, -11.6]], 2);       // 다트
+    lay([[8.9, -11.8], [16.9, -11.8]], 1);
     lay([[2.9, 5.8], [7.2, 8.2], [11.6, 7.4], [15.2, 4.6], [17.6, 2.4]], 2);         // 낙서 벽
     lay([[17.6, -6.5], [17.2, 2.4], [17.8, 10], [17.3, 17]], 1);
     // 불규칙한 돌판 모양 3종
@@ -2544,7 +2550,7 @@ function buildDelete() {
     const stM = clay('#ffffff', { roughness: .95 });
     [0, 1, 2].forEach(v => { const sub = stones.filter((_, i) => i % 3 === v); if (sub.length) G.add(instanced(blob(v), stM, sub, { cast: false, receive: true })); });
     // 체험 위치를 알려주는 둥근 바닥 조명
-    [[-11.4, -9.8, 13], [-12.4, 12, 11], [12.2, -14.6, 11], [18.4, 4, 10]].forEach(([x, z, s]) => G.add(mesh(new THREE.PlaneGeometry(s, s), additive('#ff5a5a', .15, { map: glowTex }), [x, .045, z], { rot: [-Math.PI / 2, 0, 0], cast: false, receive: false })));
+    [[-11.4, -9.8, 13], [-12.4, 12, 11], [12.9, -14.6, 11], [18.4, 4, 10]].forEach(([x, z, s]) => G.add(mesh(new THREE.PlaneGeometry(s, s), additive('#ff5a5a', .15, { map: glowTex }), [x, .045, z], { rot: [-Math.PI / 2, 0, 0], cast: false, receive: false })));
     pointLight(S, '#ffcfb8', 1.0, 14, [-14.5, 4.5, 10]); pointLight(S, '#ff9aa8', 1.1, 14, [12, 5, -14]); pointLight(S, '#ffb0c8', .9, 14, [17, 5, 4]); }
   [-1, 1].forEach(s => G.add(mesh(new THREE.CylinderGeometry(.22, .22, 40.5, 12), clay('#5c2b31', { metalness: .3, roughness: .5 }), [s * 20.65, 7.5, .5], { rot: [Math.PI / 2, 0, 0] })));
 
@@ -2555,7 +2561,7 @@ function buildDelete() {
   buildDesks(S);
 
   const neon = textPlane([{ t: 'DELETE', size: 180, font: '"Noto Sans KR"', weight: 900, color: '#ff4a5e', glow: '#ff1e3c', spacing: 24 }, { t: 'NO REGRETS · NO REFUNDS', size: 46, font: '"Noto Sans KR"', weight: 700, color: '#ffd3d8', glow: '#ff1e3c', spacing: 10 }], 6.4, 2.2, { gap: 1.15 });
-  neon.position.set(12.2, 9.4, -19.65); G.add(neon);
+  neon.position.set(12.9, 9.4, -19.65); G.add(neon);
   S.updates.push((dt, t) => { neon.material.opacity = Math.sin(t * 30) > .96 || (t % 7 > 6.7) ? .35 : 1; });
 
   const drums = [[18.4, 26], [19, 24.6], [-19.2, 25], [-18.4, 26.4], [-19.4, -2.6], [19.4, -18.6]];
@@ -3504,12 +3510,7 @@ function markViewed(id) {
   if (state.viewed.has(id)) return; const was = AR.ready(); state.viewed.add(id); renderGallery();
   if (!was && AR.ready()) { toast('전시를 감상하셨네요.\n오른쪽 끝 THE LAST GIFT에서 선물을 열어보세요', 3600); Sound.sfx('chime'); }
 }
-function renderGallery() {
-  if (state.space !== 'archive') return;
-  const el = $('#gallery'); el.classList.remove('hidden');
-  const n = state.viewed.size;
-  el.innerHTML = `예고편과 포스터를 감상해 보세요 · 예고편 ${AR.hasTrailer() ? '<b>✓</b>' : '—'} · 포스터 <b>${AR.posters()}</b>점`;
-}
+function renderGallery() { $('#gallery').classList.add('hidden'); }
 function openTrailer(tr) {
   Sound.sfx('click'); markViewed('trailer'); Sound.duck(.3, 4000);
   openViewer(v => {
@@ -3610,6 +3611,17 @@ function makePortal(S) {
   // 문 안쪽의 희미한 빛 (문틈으로만 보임)
   const glowPlane = mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ color: dark ? '#ffd0c0' : '#fff1d6', transparent: true, opacity: .55 }), [0, H / 2 - .02, -.25], { cast: false, receive: false }); grp.add(glowPlane);
   grp.add(mesh(new THREE.PlaneGeometry(W + .6, H + .6), clay(dark ? '#1a0c10' : '#3b302a'), [0, H / 2, -.35], { cast: false }));
+  // 벽에 붙은 문 장식면(파사드) — 문이 벽을 뚫고 나온 것처럼 보이지 않도록 벽과 이어지는 테두리
+  { const facM = clay(dark ? '#4a1219' : '#d4b68a', { roughness: .8 });
+    grp.add(mesh(roundedBox(W + 2.6, H + 2.0, .16, .06, 2), facM, [0, (H + 2.0) / 2, -.2], { cast: false }));
+    grp.add(mesh(roundedBox(W + 3.0, .32, .46, .1, 2), frameM, [0, H + 2.0, -.06]));
+    grp.add(mesh(roundedBox(W + 2.7, .07, .5, .03, 1), goldM, [0, H + 1.8, -.06], { cast: false }));
+    [-1, 1].forEach(sd => { const px2 = sd * (W / 2 + 1.0);
+      grp.add(mesh(roundedBox(.5, H + 1.7, .3, .1, 2), frameM, [px2, (H + 1.7) / 2, -.08]));
+      grp.add(mesh(roundedBox(.72, .22, .42, .06, 2), goldM, [px2, H + 1.7, -.06]));
+      grp.add(mesh(roundedBox(.72, .34, .42, .08, 2), frameM, [px2, .17, -.06]));
+      const lamp = mesh(roundedBox(.24, .38, .2, .07, 2), new THREE.MeshStandardMaterial({ color: '#fff1d6', emissive: '#ffc77a', emissiveIntensity: .9 }), [px2, 3.0, .16], { cast: false }); grp.add(lamp);
+      const lg = glowSprite('#ffd9a0', 1.2, .5); lg.position.set(px2, 3.0, .3); grp.add(lg); }); }
   // 틀 바깥 테두리(벽과 분리되어 보이도록)
   grp.add(mesh(new THREE.TorusGeometry(r + .7, .1, 8, 40, Math.PI), goldM, [0, H - r, 0], { cast: false })); [-1, 1].forEach(sd => grp.add(mesh(roundedBox(.12, H - r, .12, .04, 1), goldM, [sd * (r + .7), (H - r) / 2, 0], { cast: false })));
   // 두 짝 문: 반원 윗부분이 있는 문짝 모양
@@ -3971,20 +3983,36 @@ addEventListener('pointerdown', e => { if (!e.target.closest('#emoteDock')) $('#
 
 /* ---------------- X룸 picker ---------------- */
 function roomCounts() {
-  const c = {}; for (let i = 1; i <= 10; i++) c[i] = 0;
-  if (Net.room && Net.room.peers) { try { Net.room.peers().forEach(p => { const r = p.presence && +p.presence.r; if (r >= 1 && r <= 10) c[r]++; }); } catch (e) { } }
-  else if (typeof Lobby !== 'undefined') { Lobby.counts.forEach(r => { if (r >= 1 && r <= 10) c[r]++; }); if (!SB.ok) c[Server.get()]++; }
+  const c = {}; for (let i = 1; i <= SERVER_N; i++) c[i] = 0;
+  if (Net.room && Net.room.peers) { try { Net.room.peers().forEach(p => { const r = p.presence && +p.presence.r; if (r >= 1 && r <= SERVER_N) c[r]++; }); } catch (e) { } }
+  else if (typeof Lobby !== 'undefined') { Lobby.counts.forEach(r => { if (r >= 1 && r <= SERVER_N) c[r]++; }); if (!SB.ok) c[Server.get()]++; }
   return c;
+}
+/* X룸 이동: 진행 중인 체험을 먼저 정리하고, 이동 중에는 다시 누를 수 없게 잠금 → 이전 X룸 사람이 남아 보이는 문제 방지 */
+let serverSwitching = false;
+function switchServer(s) {
+  if (serverSwitching || state.transitioning) { toast('X룸을 옮기는 중이에요. 잠시만요'); return; }
+  serverSwitching = true;
+  if (state.mode && ModeInput.h && ModeInput.h.exit) { try { ModeInput.h.exit(); } catch (e) { } }
+  if (state.sit) standUp();
+  // 서 있던 자리 그대로가 아니라, 새 X룸의 같은 공간 입구에서 다시 시작
+  Server.set(s); Peers.clear(); Presence.extra = null;
+  Promise.resolve(goTo(state.space)).catch(() => { }).then(() => {
+    toast(`R${s}의 ${SPACE_META[state.space][0]}에 새로 입장했어요`, 2600);
+    if (typeof Lobby !== 'undefined') Lobby.announce(); Net.tickPresence(true); updateOnline();
+    setTimeout(() => { serverSwitching = false; }, 1500);
+  });
+  setTimeout(() => { serverSwitching = false; }, 8000);
 }
 function openServerPicker() {
   const cur = Server.get();
-  const render = () => { const c = roomCounts(); return Array.from({ length: 10 }, (_, i) => `<button class="chip ${i + 1 === cur ? 'on' : ''}" data-s="${i + 1}" ${c[i + 1] >= 30 && i + 1 !== cur ? 'disabled style="opacity:.4"' : ''}>R${i + 1} · ${c[i + 1]}명</button>`).join(''); };
+  const render = () => { const c = roomCounts(); return Array.from({ length: SERVER_N }, (_, i) => `<button class="chip ${i + 1 === cur ? 'on' : ''}" data-s="${i + 1}" ${c[i + 1] >= P2P.MAX && i + 1 !== cur ? 'disabled style="opacity:.4"' : ''}>R${i + 1} · ${c[i + 1]}명${c[i + 1] >= P2P.MAX ? ' (가득)' : ''}</button>`).join(''); };
   let t = 0;
-  openModal(`<div class="kicker">X ROOM</div><h3>X룸 선택</h3><p class="desc">같은 X룸을 고른 사람끼리 서로 보여요. 한 X룸에는 100명까지 들어갈 수 있어요.</p>
+  openModal(`<div class="kicker">X ROOM</div><h3>X룸 선택</h3><p class="desc">같은 X룸을 고른 사람끼리 서로 보여요. 한 X룸에는 100명까지 들어갈 수 있어요.<br>남긴 기록(편지·소원·낙서 등)은 어느 X룸에서든 똑같이 보여요.</p>
     <div class="chips" id="rchips">${render()}</div>
     <div class="btns"><button class="btn ghost" data-a="no">닫기</button></div>`, c => {
     c.querySelector('[data-a=no]').onclick = () => { clearInterval(t); closeModal(); };
-    const bind = () => c.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const s = +b.dataset.s; clearInterval(t); closeModal(); if (s === Server.get()) return; Server.set(s); toast(`R${s}로 이동해요`); Net.joinSpace(state.space); if (typeof Lobby !== 'undefined') Lobby.announce(); updateOnline(); });
+    const bind = () => c.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const s = +b.dataset.s; clearInterval(t); closeModal(); if (s === Server.get()) return; switchServer(s); });
     bind();
     t = setInterval(() => { const box = c.querySelector('#rchips'); if (!box || !$('#modal').classList.contains('show')) { clearInterval(t); return; } box.innerHTML = render(); bind(); }, 1500);
   });
