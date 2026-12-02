@@ -372,7 +372,7 @@ const CONFIG = {
     title: '실연당한 사람들을 위한 일곱 시 조찬모임',
     tagline: '잘 이별하는 방법을 알고 싶다면, 12월 30일 극장에서.',
     release: '2026년 12월 30일 개봉',
-    eventUrl: '#',
+    eventUrl: 'https://naver.me/FXnf9W5D',
     detailUrl: 'https://search.naver.com/search.naver?where=nexearch&sm=top_hty&fbm=0&ie=utf8&query=%EC%8B%A4%EC%97%B0%EB%8B%B9%ED%95%9C+%EC%82%AC%EB%9E%8C%EB%93%A4%EC%9D%84+%EC%9C%84%ED%95%9C+%EC%9D%BC%EA%B3%B1+%EC%8B%9C+%EC%A1%B0%EC%B0%AC%EB%AA%A8%EC%9E%84&ackey=f2fpzxw7',
     trailerUrl: 'assets/trailer.mp4'
   },
@@ -1630,7 +1630,7 @@ const NPC_SPOTS = {
   xroom: { sagang: [-2.8, -17.5, 0], jihun: [2.8, -17.5, 0] },
   goodbye: { sagang: [0, 0, 0] },
   delete: { jihun: [0, 4, 0] },
-  archive: { sagang: [-16.4, 13.4, -Math.PI / 4], jihun: [18.6, 10.6, -Math.PI * .8] }
+  archive: { sagang: [3.0, -2.6, 0], jihun: [3.6, 9.0, Math.PI] }
 };
 
 /* 클레이 조형처럼 머리카락 덩어리를 하나씩 얹어 만든 헤어 */
@@ -1800,8 +1800,8 @@ function buildXRoom() {
   [-10.5, 10.5].forEach(x => G.add(mesh(roundedBox(2, .9, 29.25, .35), clay('#f4f2ee'), [x, colH + .45, -1.5])));
   G.add(instanced(new THREE.TorusGeometry(10.5, .38, 14, 64, Math.PI), clay('#f3f1ed'), [10.5, 4.5, -1.5, -7.5, -13.5].map(z => ({ p: [0, colH + .5, z] }))));
 
-  const D = [{ x: -6.9, w: 3.8, h: 6.4, key: 'goodbye' }, { x: 6.9, w: 3.8, h: 6.4, key: 'delete' }];
-  G.add(blocker(S, mesh(archedWall(33, 15, .9, D), clay('#f5f3ef', { roughness: .7 }), [0, 0, -24.15])));
+  const D = [{ x: -7.3, w: 6.0, h: 11.0, key: 'goodbye' }, { x: 7.3, w: 6.0, h: 11.0, key: 'delete' }];
+  G.add(blocker(S, mesh(archedWall(33, 17, .9, D), clay('#f5f3ef', { roughness: .7 }), [0, 0, -24.15])));
   G.add(mesh(new THREE.TorusGeometry(2.1, .28, 14, 48), clay('#efece6'), [0, 11.2, -23.1]));
   const rose = mesh(new THREE.CircleGeometry(2, 48), basic('#fffaf0'), [0, 11.2, -23.15], { cast: false }); G.add(rose);
   for (let i = 0; i < 8; i++) G.add(mesh(roundedBox(.12, 3.9, .12, .05, 2), clay('#efece6'), [0, 11.2, -23.07], { rot: [0, 0, i * Math.PI / 8], cast: false }));
@@ -1813,7 +1813,16 @@ function buildXRoom() {
     const frameM = clay(isA ? '#eadbb4' : '#d9c3c7', { roughness: .55 });
     G.add(mesh(new THREE.TorusGeometry(d.w / 2 + .32, .26, 12, 40, Math.PI), frameM, [d.x, d.h - d.w / 2, -23.1]));
     [-1, 1].forEach(s => G.add(mesh(roundedBox(.56, d.h - d.w / 2, .56, .2), frameM, [d.x + s * (d.w / 2 + .32), (d.h - d.w / 2) / 2, -23.1])));
-    G.add(mesh(roundedBox(d.w + 1.6, .16, 1.6, .07, 2), frameM, [d.x, .08, -22.65], { cast: false }));
+    G.add(mesh(roundedBox(d.w + 2.2, .2, 2.0, .08, 2), frameM, [d.x, .1, -22.5], { cast: false }));
+    G.add(mesh(roundedBox(d.w + 1.4, .16, 1.0, .06, 2), frameM, [d.x, .28, -22.85], { cast: false }));
+    // 웅장한 바깥 몰딩 + 키스톤 + 기둥 장식
+    const goldM = clay('#d4b06a', { roughness: .3, metalness: .6 });
+    G.add(mesh(new THREE.TorusGeometry(d.w / 2 + .82, .09, 8, 48, Math.PI), goldM, [d.x, d.h - d.w / 2, -23.05], { cast: false }));
+    [-1, 1].forEach(s => { G.add(mesh(roundedBox(.12, d.h - d.w / 2, .12, .04, 1), goldM, [d.x + s * (d.w / 2 + .82), (d.h - d.w / 2) / 2, -23.05], { cast: false }));
+      G.add(mesh(roundedBox(.9, .42, .9, .1, 2), frameM, [d.x + s * (d.w / 2 + .32), d.h - d.w / 2, -23.0]));
+      G.add(mesh(roundedBox(.9, .5, .9, .12, 2), frameM, [d.x + s * (d.w / 2 + .32), .5, -23.0])); });
+    G.add(mesh(roundedBox(.8, 1.0, .7, .12, 2), frameM, [d.x, d.h + .3, -23.0]));
+    G.add(mesh(new THREE.SphereGeometry(.2, 16, 12), goldM, [d.x, d.h + .3, -22.6], { cast: false }));
     const back = mesh(new THREE.PlaneGeometry(d.w + .4, d.h + .4), basic(glowCol), [d.x, d.h / 2, -24.5], { cast: false, receive: false });
     G.add(back);
     const r = d.w / 2;
@@ -1826,20 +1835,20 @@ function buildXRoom() {
       const geo = new THREE.ExtrudeGeometry(sh, { depth: .18, bevelEnabled: true, bevelThickness: .05, bevelSize: .05, bevelSegments: 2, curveSegments: 20 });
       const piv = new THREE.Group(); piv.position.set(d.x + side * r, 0, -23.8);
       piv.add(mesh(geo, leafMat, [0, 0, 0]));
-      piv.add(mesh(new THREE.SphereGeometry(.11, 12, 10), studMat, [-side * (r - .3), d.h * .45, .26]));
+      piv.add(mesh(new THREE.SphereGeometry(.17, 14, 10), studMat, [-side * (r - .45), d.h * .45, .26]));
+      piv.add(mesh(roundedBox(r * .62, d.h * .26, .06, .03, 2), studMat, [-side * r * .5, d.h * .66, .23], { cast: false }));
       piv.add(mesh(roundedBox(r * .62, d.h * .32, .06, .03, 2), studMat, [-side * r * .5, d.h * .3, .23], { cast: false }));
       G.add(piv); return piv;
     };
     const leaves = [mkLeaf(-1), mkLeaf(1)];
-    const sign = textPlane([{ t: isA ? 'A' : 'B', size: 120, font: '"Cormorant Garamond", serif', weight: 600, color: isA ? '#a8864a' : '#9a1f2e' },
-      { t: isA ? 'GOODBYE' : 'DELETE', size: 64, font: '"Cormorant Garamond", serif', weight: 600, color: '#4a4550', spacing: 14 }], 3.6, 2.2, { gap: 1.1 });
-    sign.position.set(d.x, d.h + 2.35, -22.75); G.add(sign);
-    const sub = textPlane([{ t: isA ? '마지막 인사를 건네고 싶다' : '아무 일도 없었던 것처럼 지우고 싶다', size: 46, color: '#7a7480', weight: 400 }], 5, .5);
-    sub.position.set(d.x, d.h + 1.15, -22.75); G.add(sub);
-    const fg = mesh(new THREE.CircleGeometry(2.6, 32), additive(glowCol, .35, { map: glowTex }), [d.x, .05, -22.25], { rot: [-Math.PI / 2, 0, 0], cast: false, receive: false });
+    const sign = textPlane([{ t: isA ? 'A' : 'B', size: 150, font: '"Cormorant Garamond", serif', weight: 600, color: isA ? '#a8864a' : '#9a1f2e' },
+      { t: isA ? 'GOODBYE' : 'DELETE', size: 92, font: '"Cormorant Garamond", serif', weight: 700, color: '#4a4550', spacing: 16 },
+      { t: isA ? '마지막 인사를 건네고 싶다' : '아무 일도 없었던 것처럼 지우고 싶다', size: 50, color: '#6a6470', weight: 500 }], 6.4, 4.0, { gap: 1.05 });
+    sign.position.set(d.x, d.h + 2.95, -22.75); G.add(sign);
+    const fg = mesh(new THREE.CircleGeometry(4, 32), additive(glowCol, .35, { map: glowTex }), [d.x, .05, -22.25], { rot: [-Math.PI / 2, 0, 0], cast: false, receive: false });
     G.add(fg);
-    const pl = pointLight(S, glowCol, .9, 11, [d.x, 2.4, -22.25]);
-    const it = addInter(S, { id: 'door-' + d.key, pos: [d.x, -21.45], r: 3.4, label: isA ? 'A. GOODBYE ROOM 문 열기' : 'B. DELETE ROOM 문 열기', meshes: [...leaves, back], action: () => openDoorModal(d.key) });
+    const pl = pointLight(S, glowCol, 1.1, 16, [d.x, 3.6, -22.25]);
+    const it = addInter(S, { id: 'door-' + d.key, pos: [d.x, -21.2], r: 4.2, label: isA ? 'A. GOODBYE ROOM 문 열기' : 'B. DELETE ROOM 문 열기', meshes: [...leaves, back], action: () => openDoorModal(d.key) });
     return { d, leaves, open: 0, it, pl, fg, chosen: false };
   });
   S.doors = doors;
@@ -1900,7 +1909,7 @@ const GB = {
   bedTop: .5,
   pond: [12.6, 16.4, 4.5, 3.3],
   wishes: ['마음의 평화', '새로운 시작', '좋은 인연', '건강', '용서', '나를 사랑하기', '잘 잊기', '좋은 기억만', '용기', '사랑받기'],
-  tree: [-11, -15], bell: [12, -16.5]
+  tree: [-10.4, -15], bell: [12, -16.5]
 };
 
 function buildGoodbye() {
@@ -1978,7 +1987,7 @@ function buildGoodbye() {
   const tree = new THREE.Group(); tree.position.set(GB.tree[0], 0, GB.tree[1]); G.add(tree);
   tree.add(mesh(new THREE.CylinderGeometry(3.5, 3.7, .1, 48), clay('#b2cf92'), [0, .06, 0], { cast: false }));
   const trunkM = clay('#a0714c');
-  const crown = new THREE.Group(); crown.scale.setScalar(1.5); tree.add(crown);
+  const crown = new THREE.Group(); crown.scale.setScalar(3.0); tree.add(crown);
   crown.add(mesh(lathe([[0, 0], [.62, 0], [.5, .2], [.36, .7], [.3, 1.6], [.26, 2.3], [0, 2.45]], 18), trunkM, [0, 0, 0]));
   const up = new THREE.Vector3(0, 1, 0), hangPts = [];
   const BR = [[0, .95, 1.75, 1.85], [1.15, 1.05, 1.6, 2.05], [2.3, .9, 1.8, 1.8], [3.4, 1.05, 1.55, 2.15], [4.5, .95, 1.7, 1.95], [5.5, 1.1, 1.5, 2.25], [.6, .45, 1.3, 2.35], [2.9, .5, 1.25, 2.35], [4.9, .4, 1.2, 2.3]];
@@ -2008,18 +2017,15 @@ function buildGoodbye() {
   tree.add(mesh(new THREE.TorusGeometry(4.56, .06, 6, 56), railM, [0, .16, 0], { rot: [-Math.PI / 2, 0, 0], cast: false }));
   const GAP = Math.atan2(GB.tree[1] < 0 ? 1 : -1, GB.tree[0] < 0 ? 1 : -1), RR = 4.15, posts = [];
   for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2, d = Math.abs(Math.atan2(Math.sin(a - GAP), Math.cos(a - GAP))); if (d < .36) continue; posts.push(a); }
-  posts.forEach(a => { tree.add(mesh(roundedBox(.16, .9, .16, .05, 2), railM, [Math.cos(a) * RR, .55, Math.sin(a) * RR])); circleCol(S, GB.tree[0] + Math.cos(a) * RR, GB.tree[1] + Math.sin(a) * RR, .32); });
-  for (let i = 0; i < posts.length - 1; i++) { const a = posts[i], b = posts[i + 1]; if (b - a > .4) continue; const x1 = Math.cos(a) * RR, z1 = Math.sin(a) * RR, x2 = Math.cos(b) * RR, z2 = Math.sin(b) * RR, L = Math.hypot(x2 - x1, z2 - z1); [.98, .6].forEach(y => tree.add(mesh(roundedBox(L + .1, .09, .09, .03, 2), railM, [(x1 + x2) / 2, y, (z1 + z2) / 2], { rot: [0, -Math.atan2(z2 - z1, x2 - x1), 0], cast: false }))); }
-  { const a0 = posts[posts.length - 1], a1 = posts[0] + Math.PI * 2; if (a1 - a0 < .4) { const x1 = Math.cos(a0) * RR, z1 = Math.sin(a0) * RR, x2 = Math.cos(a1) * RR, z2 = Math.sin(a1) * RR, L = Math.hypot(x2 - x1, z2 - z1); [.98, .6].forEach(y => tree.add(mesh(roundedBox(L + .1, .09, .09, .03, 2), railM, [(x1 + x2) / 2, y, (z1 + z2) / 2], { rot: [0, -Math.atan2(z2 - z1, x2 - x1), 0], cast: false }))); } }
   [0, 1].forEach(k => { const r = 4.85 + k * .55; tree.add(mesh(roundedBox(2.2 - k * .3, .1 - k * .03, .55, .04, 2), deckM, [Math.cos(GAP) * r, .05 - k * .02, Math.sin(GAP) * r], { rot: [0, -GAP + Math.PI / 2, 0] })); });
   const tflow = []; for (let i = 0; i < 60; i++) { const a = rand(0, 6.28), r = rand(4.9, 5.8); if (Math.abs(Math.atan2(Math.sin(a - GAP), Math.cos(a - GAP))) < .5) continue; tflow.push({ p: [Math.cos(a) * r, .22, Math.sin(a) * r], s: rand(.7, 1.1), c: pick(['#ffffff', '#ffd6e0', '#fff1a8', '#d9ccff']) }); }
   tree.add(instanced(new THREE.SphereGeometry(.08, 8, 6), clay('#ffffff'), tflow, { cast: false }));
   const tbush = []; for (let i = 0; i < 18; i++) { const a = rand(0, 6.28); if (Math.abs(Math.atan2(Math.sin(a - GAP), Math.cos(a - GAP))) < .6) continue; tbush.push({ p: [Math.cos(a) * 5.3, .25, Math.sin(a) * 5.3], s: rand(.6, .9), c: pick(greens) }); }
   tree.add(instanced(new THREE.SphereGeometry(.45, 12, 9), clay('#ffffff', { roughness: .9 }), tbush, { receive: true }));
-  circleCol(S, GB.tree[0], GB.tree[1], 1.1);
+  circleCol(S, GB.tree[0], GB.tree[1], 2.1);
   GB.treeGap = GAP;
   const notesGroup = new THREE.Group(); crown.add(notesGroup);
-  const tl = labelSprite('01', '소원나무', 'goodbye'); tl.position.set(GB.tree[0], 8.8, GB.tree[1]); G.add(tl);
+  const tl = labelSprite('01', '소원나무', 'goodbye'); tl.position.set(GB.tree[0], 6.2, GB.tree[1] + 4.8); G.add(tl);
   const cardGeo = roundedBox(.27, .36, .014, .012, 2), knotGeo = new THREE.SphereGeometry(.03, 8, 6);
   // 달랑이는 종이마다 적힌 내용을 작은 글씨로 (최근 160장까지)
   const txtGeo = new THREE.PlaneGeometry(.245, .33), textQ = [];
@@ -2048,7 +2054,7 @@ function buildGoodbye() {
   }
   function addLetterNote(doc, animate) {
     if (letters.has(doc.id)) return;
-    const piv = new THREE.Group();
+    const piv = new THREE.Group(); piv.scale.setScalar(.6);
     const h = hangFor(doc.id), target = h.p, len = .22 + hashN(doc.id, 3) * .3;
     const str = mesh(strGeo, strM, [0, 0, 0], { cast: false }); str.scale.y = len; piv.add(str);
     const col = GB.leafCols[clamp(doc.col | 0, 0, 4)], sc = .85 + hashN(doc.id, 4) * .35;
@@ -2489,10 +2495,10 @@ const DL = {
   BURNS: 'del/v1/burns', NOTES: 'del/v1/notes', get DARTS() { return dayCol('del/v1/darts'); }, get STROKES() { return dayCol('del/v1/strokes'); },
   noteCols: ['#1a1416', '#7a1c22', '#2b3a67', '#2f5d3a', '#5a2a6b', '#c9a227'],
   pit: [-12.2, -11.8], pitScale: 2.05,
-  board: { R: 1.6, y: 3.6, wallZ: -19.75, list: [[8.9, -19.35], [12.9, -19.35], [16.9, -19.35]], throwD: 6.4, lb: -6.6 },
-  wall: { w: 36.5, h: 7.4, y: 4.05, x: 20.7, zc: 1.2, cw: 2880, ch: 584 },
+  board: { R: 1.6, y: 3.6, wallZ: -19.75, list: [[8.9, -19.35], [12.9, -19.35], [16.9, -19.35]], throwD: 6.4, lb: 12.9 },
+  wall: { w: 36.5, h: 14.8, y: 7.75, x: 20.7, zc: 1.2, cw: 2880, ch: 1168 },
   ink: ['#ff3d5f', '#ffd23f', '#3df5ff', '#b56bff', '#7dff6b', '#ff8a3d', '#ffffff', '#ff6ab0', '#111111'],
-  stamps: ['♥', '✕', '★', '💔', '☠', 'BYE', 'X', 'NO!'],
+  stamps: ['💔', '☠'],
   rings: [[.1, 50], [.2, 30], [.32, 25], [.44, 20], [.56, 15], [.68, 10], [.8, 5], [.93, 2]]
 };
 
@@ -2518,6 +2524,8 @@ function buildDelete() {
   G.add(mesh(new THREE.CircleGeometry(90, 48), basic('#0e0306'), [0, -.65, 0], { rot: [-Math.PI / 2, 0, 0], cast: false, receive: false }));
   G.add(blocker(S, mesh(roundedBox(42, 14.5, 1, .4), clay('#3d0c14'), [0, 7.25, -20.25])));
   [-1, 1].forEach(s => G.add(blocker(S, mesh(roundedBox(1, 8, 52, .4), clay('#3a0b13'), [s * 21.3, 4, 6.2]))));
+  // 낙서벽 구간만 오른쪽 벽을 두 배 높이로
+  G.add(mesh(roundedBox(1, 8.4, DL.wall.w + 1.2, .4), clay('#3a0b13'), [21.3, 11.8, DL.wall.zc]));
   // 앞쪽 낮은 벽 + 입구 아치
   { const fwM = clay('#4a1219'); [-1, 1].forEach(sd => { const w = mesh(roundedBox(17.4, 2.6, .9, .3), fwM, [sd * 12.6, 1.3, 32]); G.add(w); fadeable(S, w); boxCol(S, sd * 12.6, 32, 17.4, .9); G.add(mesh(roundedBox(17.6, .3, 1.2, .12), clay('#5e1a22'), [sd * 12.6, 2.7, 32])); });
     const ent = new THREE.Group(); ent.position.set(0, 0, 32); G.add(ent);
@@ -2552,7 +2560,7 @@ function buildDelete() {
     // 체험 위치를 알려주는 둥근 바닥 조명
     [[-11.4, -9.8, 13], [-12.4, 12, 11], [12.9, -14.6, 11], [18.4, 4, 10]].forEach(([x, z, s]) => G.add(mesh(new THREE.PlaneGeometry(s, s), additive('#ff5a5a', .15, { map: glowTex }), [x, .045, z], { rot: [-Math.PI / 2, 0, 0], cast: false, receive: false })));
     pointLight(S, '#ffcfb8', 1.0, 14, [-14.5, 4.5, 10]); pointLight(S, '#ff9aa8', 1.1, 14, [12, 5, -14]); pointLight(S, '#ffb0c8', .9, 14, [17, 5, 4]); }
-  [-1, 1].forEach(s => G.add(mesh(new THREE.CylinderGeometry(.22, .22, 40.5, 12), clay('#5c2b31', { metalness: .3, roughness: .5 }), [s * 20.65, 7.5, .5], { rot: [Math.PI / 2, 0, 0] })));
+  G.add(mesh(new THREE.CylinderGeometry(.22, .22, 40.5, 12), clay('#5c2b31', { metalness: .3, roughness: .5 }), [-20.65, 7.5, .5], { rot: [Math.PI / 2, 0, 0] })); // 오른쪽(낙서벽)은 파이프 없음
 
   buildIncinerator(S);
   buildBookcase(S);
@@ -2560,9 +2568,6 @@ function buildDelete() {
   buildGraffiti(S);
   buildDesks(S);
 
-  const neon = textPlane([{ t: 'DELETE', size: 180, font: '"Noto Sans KR"', weight: 900, color: '#ff4a5e', glow: '#ff1e3c', spacing: 24 }, { t: 'NO REGRETS · NO REFUNDS', size: 46, font: '"Noto Sans KR"', weight: 700, color: '#ffd3d8', glow: '#ff1e3c', spacing: 10 }], 6.4, 2.2, { gap: 1.15 });
-  neon.position.set(12.9, 9.4, -19.65); G.add(neon);
-  S.updates.push((dt, t) => { neon.material.opacity = Math.sin(t * 30) > .96 || (t % 7 > 6.7) ? .35 : 1; });
 
   const drums = [[18.4, 26], [19, 24.6], [-19.2, 25], [-18.4, 26.4], [-19.4, -2.6], [19.4, -18.6]];
   G.add(instanced(new THREE.CylinderGeometry(.6, .6, 1.4, 20), clay('#ffffff', { roughness: .55, metalness: .2 }), drums.map((d, i) => ({ p: [d[0], .7, d[1]], c: i % 2 ? '#7a1c22' : '#3c3a3f' }))));
@@ -2572,7 +2577,7 @@ function buildDelete() {
   G.add(instanced(new THREE.CylinderGeometry(.28, .33, .16, 18), clay('#f5f0ea'), cones.map(c => ({ p: [c[0], .55, c[1]] })), { cast: false }));
   cones.forEach(c => circleCol(S, c[0], c[1], .5));
   // pendant lamps hanging from the dark ceiling
-  const pend = [[-10.5, -12.8, 13.5], [0, -6, 9.4], [10, -11, 9.4], [-11.5, 12, 9.4], [9, 9, 9.4], [0, 18, 9.4]];
+  const pend = [[0, -6, 9.4], [10, -4, 9.4], [-11.5, 12, 9.4], [9, 9, 9.4], [0, 18, 9.4]];
   const shadeM = clay('#2a1216', { roughness: .5, metalness: .3, side: THREE.DoubleSide });
   pend.forEach(([x, z, y], i) => {
     if (i === 0) return; // 소각로 위는 후드가 대신함
@@ -2953,17 +2958,23 @@ function buildDarts(S) {
   });
   DL.clearDarts = () => DL.boards.forEach(B => B.clear());
   // leaderboard on the back wall
-  const lbTex = canvasTex(512, 600, () => { });
+  const lbTex = canvasTex(1200, 420, () => { });
   const LX = DL.board.lb;
-  const lb = mesh(new THREE.PlaneGeometry(2.8, 3.28), basic('#ffffff', { map: lbTex }), [LX, 3.7, DL.board.wallZ + .32], { cast: false, receive: false }); G.add(lb);
-  G.add(mesh(roundedBox(3.1, 3.6, .15, .06, 3), clay('#2a1c1f'), [LX, 3.7, DL.board.wallZ + .22]));
+  const lb = mesh(new THREE.PlaneGeometry(10.2, 3.57), basic('#ffffff', { map: lbTex }), [LX, 9.3, DL.board.wallZ + .32], { cast: false, receive: false }); G.add(lb);
+  G.add(mesh(roundedBox(10.6, 3.97, .15, .06, 3), clay('#2a1c1f'), [LX, 9.3, DL.board.wallZ + .22]));
+  G.add(mesh(roundedBox(10.8, .08, .2, .03, 1), basic('#ff3d5f'), [LX, 11.36, DL.board.wallZ + .3], { cast: false }));
   DL.rounds = CONFIG.seeds.darts.map((d, i) => ({ id: 'seed-d' + i, n: d.n, s: d.s, day: today(), seed: 1 }));
   DL.drawBoard = () => {
-    const g = lbTex.userData.canvas.getContext('2d'); g.fillStyle = '#1c1416'; g.fillRect(0, 0, 512, 600);
-    g.fillStyle = '#ffd23f'; g.font = '400 46px "Black Han Sans","Noto Sans KR"'; g.textAlign = 'center'; g.fillText('오늘의 최고 명중', 256, 70);
-    g.fillStyle = '#ff9aa4'; g.font = '700 20px "Noto Sans KR"'; g.fillText('TODAY’S TOP SHOTS', 256, 102);
-    const top = DL.rounds.filter(r => r.day === today()).sort((a, b) => b.s - a.s).slice(0, 7);
-    top.forEach((r, i) => { const y = 160 + i * 60; g.textAlign = 'left'; g.fillStyle = i === 0 ? '#ffd23f' : '#ffe9ea'; g.font = '400 34px "Black Han Sans","Noto Sans KR"'; g.fillText(String(i + 1), 40, y); g.font = '700 26px "Noto Sans KR"'; g.fillText(clean(r.n, 14) || '익명', 90, y); g.textAlign = 'right'; g.font = '400 34px "Black Han Sans","Noto Sans KR"'; g.fillText(String(r.s), 470, y); });
+    const g = lbTex.userData.canvas.getContext('2d'); g.fillStyle = '#1c1416'; g.fillRect(0, 0, 1200, 420);
+    g.textAlign = 'center'; g.fillStyle = '#ffd23f'; g.font = '400 58px "Black Han Sans","Noto Sans KR"'; g.fillText('오늘의', 170, 170); g.fillText('최고 명중', 170, 240);
+    g.fillStyle = '#ff9aa4'; g.font = '700 20px "Noto Sans KR"'; g.fillText('TODAY’S TOP SHOTS', 170, 290);
+    g.fillStyle = 'rgba(255,154,164,.35)'; g.fillRect(340, 50, 3, 320);
+    const top = DL.rounds.filter(r => r.day === today()).sort((a, b) => b.s - a.s).slice(0, 6);
+    top.forEach((r, i) => { const col = Math.floor(i / 3), row = i % 3, x0 = 390 + col * 410, y = 120 + row * 105;
+      g.textAlign = 'left'; g.fillStyle = i === 0 ? '#ffd23f' : '#ffe9ea'; g.font = '400 44px "Black Han Sans","Noto Sans KR"'; g.fillText(String(i + 1), x0, y);
+      g.font = '700 30px "Noto Sans KR"'; g.fillText(clean(r.n, 12) || '익명', x0 + 56, y);
+      g.textAlign = 'right'; g.font = '400 44px "Black Han Sans","Noto Sans KR"'; g.fillText(String(r.s), x0 + 360, y); });
+    if (!top.length) { g.textAlign = 'center'; g.fillStyle = '#ffe9ea'; g.font = '700 30px "Noto Sans KR"'; g.fillText('오늘 첫 기록의 주인공이 되어보세요', 770, 220); }
     lbTex.needsUpdate = true;
     if (state.mode === 'dart') renderLead();
   };
@@ -3077,7 +3088,7 @@ function buildGraffiti(S) {
     pg.save();
     if (st.t === 's') {
       pg.globalCompositeOperation = 'source-over';
-      pg.font = `900 ${st.w * 5}px "Black Han Sans","Noto Sans KR",sans-serif`; pg.textAlign = 'center'; pg.textBaseline = 'middle';
+      pg.font = `900 ${Math.round(st.w * 7)}px "Black Han Sans","Noto Sans KR",sans-serif`; pg.textAlign = 'center'; pg.textBaseline = 'middle';
       pg.fillStyle = st.c; pg.shadowColor = st.c; pg.shadowBlur = 14; pg.fillText(String(st.s || '♥').slice(0, 4), p[0], p[1]); pg.restore(); dirty = true; return;
     }
     pg.globalCompositeOperation = st.t === 'e' ? 'destination-out' : 'source-over';
@@ -3116,7 +3127,7 @@ function buildGraffiti(S) {
     live.set(peer, L);
   };
   DL.wallMesh = wall; DL.strokes = strokes; DL.drawSeg = drawSeg; DL.redrawWall = redrawAll;
-  const l4 = labelSprite('04', '분노의 낙서장', 'delete'); l4.position.set(Wl.x - .4, Wl.y + Wl.h / 2 + .9, Wl.zc); G.add(l4);
+  const l4 = labelSprite('04', '분노의 낙서장', 'delete'); l4.position.set(Wl.x - .8, 5.2, Wl.zc); G.add(l4);
   addInter(S, { id: 'graffiti', pos: [Wl.x - 2.2, Wl.zc], getPos: () => [Wl.x - 2.2, clamp(player.position.z, Wl.zc - Wl.w / 2 + 2, Wl.zc + Wl.w / 2 - 2)], r: 2.4, label: '분노의 낙서장 · 벽에 그리기', meshes: [wall], action: () => enterDrawMode() });
   S.cleanup.push(() => { DL.wallMesh = null; });
 }
@@ -3124,11 +3135,11 @@ function enterDrawMode() {
   if (state.mode) return;
   Sound.sfx('spray');
   const Wl = DL.wall, CW = Wl.cw, CH = Wl.ch;
-  let px = clamp(player.position.z, Wl.zc - Wl.w / 2 + 4.5, Wl.zc + Wl.w / 2 - 4.5), ink = 0, size = 1, tool = 'p', stamp = 0, cur = null, seq = 0, drewAny = false;
-  const sizes = [6, 14, 28];
-  let zoom = DL.wallZoom == null ? 30 : DL.wallZoom, py = Wl.y;
-  const camDist = () => { const far = innerWidth / innerHeight < 1 ? 9.5 : 10.5, near = 2.6; return far + (near - far) * zoom / 100; };
-  const camTo = () => { py = clamp(py, Wl.y - Wl.h / 2 + 1, Wl.y + Wl.h / 2 - 1); if (zoom < 35) py = Wl.y; Cam.override = { pos: new THREE.Vector3(Wl.x - camDist(), py + .1, px), look: new THREE.Vector3(Wl.x, py, px) }; };
+  let px = clamp(player.position.z, Wl.zc - Wl.w / 2 + 4.5, Wl.zc + Wl.w / 2 - 4.5), ink = 0, size = 0, tool = 'p', stamp = 0, cur = null, seq = 0, drewAny = false;
+  const sizes = [4, 9];
+  let zoom = DL.wallZoom == null ? 20 : DL.wallZoom, py = Wl.y;
+  const camDist = () => { const far = innerWidth / innerHeight < 1 ? 24 : 19.5, near = 2.6; return far + (near - far) * zoom / 100; };
+  const camTo = () => { py = clamp(py, Wl.y - Wl.h / 2 + 1, Wl.y + Wl.h / 2 - 1); if (zoom < 20) py = Wl.y; Cam.override = { pos: new THREE.Vector3(Wl.x - camDist(), py + .1, px), look: new THREE.Vector3(Wl.x, py, px) }; };
   player.position.set(Wl.x - 2.6, 0, px); faceTowards(Wl.x, px);
   Cam.pos.copy(camera.position); camTo();
   const html = () => `<div class="row"><span class="title">🎨 분노의 낙서장</span><span class="sub">벽 위를 드래그해서 그려요 · 모두의 낙서가 한 벽에 쌓여요</span></div>
@@ -3139,7 +3150,7 @@ function enterDrawMode() {
       <button class="tool" data-a="left">◀</button><button class="tool" data-a="up">▲</button><button class="tool" data-a="down">▼</button><button class="tool" data-a="right">▶</button><button class="tool" data-a="undo" title="내 마지막 획 지우기">↶</button>
       <button class="btn" data-a="exit" style="flex:none;padding:9px 16px">완료</button>
     </div>
-    <div class="row zoomrow"><span class="lab">벽 확대</span><button class="tool" data-a="zout">－</button><input type="range" class="zoom" min="0" max="100" step="1" value="${zoom}"><button class="tool" data-a="zin">＋</button></div>
+    <div class="row zoomrow"><span class="lab">벽 축소·확대</span><button class="tool" data-a="zout">－</button><input type="range" class="zoom" min="0" max="100" step="1" value="${zoom}"><button class="tool" data-a="zin">＋</button></div>
     ${tool === 's' ? `<div class="row">${DL.stamps.map((s, i) => `<button class="tool ${i === stamp ? 'on' : ''}" data-stamp="${i}">${s}</button>`).join('')}</div>` : ''}`;
   const bind = mb => {
     mb.querySelectorAll('[data-ink]').forEach(b => b.onclick = () => { ink = +b.dataset.ink; if (tool === 'e') tool = 'p'; setMode('draw', html(), bind); });
@@ -3147,7 +3158,7 @@ function enterDrawMode() {
     mb.querySelectorAll('[data-size]').forEach(b => b.onclick = () => { size = +b.dataset.size; setMode('draw', html(), bind); });
     mb.querySelectorAll('[data-stamp]').forEach(b => b.onclick = () => { stamp = +b.dataset.stamp; setMode('draw', html(), bind); });
     mb.querySelector('[data-a=left]').onclick = () => pan(-3 + zoom / 50); mb.querySelector('[data-a=right]').onclick = () => pan(3 - zoom / 50);
-    mb.querySelector('[data-a=up]').onclick = () => { py += 1.2; if (zoom < 35) { zoom = 35; mb.querySelector('.zoom').value = zoom; } camTo(); }; mb.querySelector('[data-a=down]').onclick = () => { py -= 1.2; if (zoom < 35) { zoom = 35; mb.querySelector('.zoom').value = zoom; } camTo(); };
+    mb.querySelector('[data-a=up]').onclick = () => { py += 1.2; if (zoom < 20) { zoom = 20; mb.querySelector('.zoom').value = zoom; } camTo(); }; mb.querySelector('[data-a=down]').onclick = () => { py -= 1.2; if (zoom < 20) { zoom = 20; mb.querySelector('.zoom').value = zoom; } camTo(); };
     const zr = mb.querySelector('.zoom'); const setZ = v => { zoom = clamp(v, 0, 100); DL.wallZoom = zoom; zr.value = zoom; camTo(); };
     zr.oninput = () => setZ(+zr.value); ['pointerdown', 'touchstart'].forEach(ev => zr.addEventListener(ev, e => e.stopPropagation(), { passive: true }));
     mb.querySelector('[data-a=zin]').onclick = () => setZ(zoom + 15); mb.querySelector('[data-a=zout]').onclick = () => setZ(zoom - 15);
@@ -3294,7 +3305,6 @@ function buildArchive() {
       action: () => { const dx = player.position.x < x ? -.9 : .9; sitAt(x + dx, z - .1, Math.PI); if (state.sit) { state.sit.sofa = true; markViewed('trailer'); } } });
   }));
   [-6.2, -.4, 5.4].forEach(z => [-38.2, -18.8].forEach(x => { G.add(mesh(new THREE.CylinderGeometry(.42, .42, .08, 20), goldM, [x, .66, z])); G.add(mesh(new THREE.CylinderGeometry(.08, .14, .62, 10), goldM, [x, .31, z])); circleCol(S, x, z, .45); }));
-  { const lb = labelSprite('01', '예고편 상영관', 'archive', .8); lb.position.set(TX, 2.6, 11.2); G.add(lb); }
 
   /* ----- 02 · 포스터 갤러리 ----- */
   const frameM = clay('#c4a26e', { roughness: .5, metalness: .15 });
@@ -3335,7 +3345,6 @@ function buildArchive() {
     ['mugs', '짝을 잃은 커플 머그컵', '하나는 매일 쓰고, 하나는 찬장 안쪽에.\n버리지도 쓰지도 못한 채로.'],
     ['tape', '함께 듣던 믹스테이프', 'B면 세 번째 곡에서 늘 같이 흥얼거렸다.\n이제는 그 곡에서 멈춘다.'],
     ['flowers', '말려 둔 첫 꽃다발', '처음 받은 꽃이라 차마 버리지 못하고\n거꾸로 매달아 말려 두었다.']];
-  { const lb = labelSprite('03', '실연 기념품 전시', 'archive', .8); lb.position.set(3.6, 3.3, 12.6); G.add(lb); }
   // 기념품 진열대 뒷벽: 버건디 패브릭 + 금색 프레임 + 품목별 액자와 픽처 조명
   { const WZ = 16.8, CXk = 3.6, BW = 28.4;
     G.add(mesh(roundedBox(BW, 6.2, .12, .04, 2), clay('#7e1a26', { roughness: .95 }), [CXk, 3.45, WZ], { cast: false }));
@@ -3400,7 +3409,6 @@ function buildArchive() {
   // a bench in the middle of the gallery
   [[-3, -2.6], [9, -2.6]].forEach(([bx, bz]) => { G.add(mesh(roundedBox(5, .5, 1.3, .22, 3), clay('#efe4d2'), [bx, .5, bz])); [-1.9, 1.9].forEach(dx => G.add(mesh(roundedBox(.4, .3, 1, .08, 2), clay('#d8c7ad'), [bx + dx, .15, bz]))); boxCol(S, bx, bz, 5, 1.3);
     [-1.2, 1.2].forEach(dx => addInter(S, { id: 'bench', pos: [bx + dx, bz + 1.2], r: 1.2, prio: .3, label: '벤치 · 앉기', action: () => sitAt(bx + dx, bz, 0) })); });
-  { const lb = labelSprite('02', '포스터 갤러리', 'archive', .8); lb.position.set(3, 2.4, 2); G.add(lb); }
   // route line (dashed) on the floor: entrance → theater → gallery → gift room
   const route = [[-28.5, 16.6], [-28.5, 12.6], [-18, 10.9], [-15, 9.9], [-4.5, 8.1], [12, 8.1], [18.3, 5.1], [19.5, 0], [GX - 3.6, 0]];
   const dashM = clay('#8e2430', { roughness: .9 });
@@ -3443,7 +3451,7 @@ function buildArchive() {
   const gGlow = mesh(new THREE.CircleGeometry(4, 32), additive('#ffe6c4', .3, { map: glowTex }), [0, .37, 0], { rot: [-Math.PI / 2, 0, 0], cast: false, receive: false }); gift.add(gGlow);
   const burst = glowSprite('#fff3d6', 1, 0); burst.position.set(0, 2.2, 0); gift.add(burst);
   const spot = pointLight(S, '#ffd9a8', 1, 16, [GX, 6.5, GZ], false);
-  const gl = labelSprite('04', '마지막 선물', 'archive', .8); gl.position.set(GX, 5.2, GZ); G.add(gl);
+  // 전시장은 이름표 없이
   let open = 0;
   S.updates.push((dt, t) => {
     const ratio = AR.progress();
