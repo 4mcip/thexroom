@@ -99,6 +99,7 @@ body.theme-delete #card textarea,body.theme-delete #card input[type=text]{backgr
 #card .count{text-align:right;font-size:11px;color:var(--sub);margin-top:4px}
 #modebar .zoomrow{align-items:center}
 #modebar .zoom{width:150px;accent-color:#ff3d5f;margin:0 4px}
+#card .pinrow{display:flex;align-items:center;gap:8px;margin:8px 2px 2px;flex-wrap:wrap}#card .pinrow label{font-size:12px;font-weight:700;color:var(--ink)}#card .pinrow input{width:96px;padding:8px 10px;border-radius:10px;border:1px solid var(--line,rgba(0,0,0,.15));background:var(--chip);color:var(--ink);font:700 15px 'Noto Sans KR';letter-spacing:.3em;text-align:center}#card .pinrow span{font-size:11px;color:var(--sub)}
 #card .notice{margin:2px 2px 0;font-size:11px;line-height:1.5;color:var(--sub);opacity:.72;word-break:keep-all}
 .btn{flex:1;border:0;border-radius:14px;padding:13px 16px;font-size:14px;font-weight:700;background:var(--btn);color:var(--btnText);transition:transform .15s,filter .2s,opacity .2s}
 .btn:hover{filter:brightness(1.08)}
@@ -417,18 +418,25 @@ const CONFIG = {
   },
   // 접속자가 적을 때도 공간이 비어 보이지 않도록 쓰는 기본 기록(공유 DB에는 쓰지 않음)
   seeds: {
-    letters: ['고마웠어. 진심으로.', '네가 좋아하던 노래를 아직도 들어.', '마지막 인사를 못 해서 미안해.', '할머니, 보고 싶어요. 밥 잘 챙겨 먹을게요.', '우리 콩이, 무지개다리 건너서 실컷 뛰어놀아.', '스무 살의 나에게. 잘 버텼어.', '그 겨울, 덕분에 따뜻했어.', '다음 생엔 더 오래 친구하자.', '이제는 정말 안녕.', '아빠, 오늘 처음으로 웃으면서 아빠 얘기했어요.'],
+    letters: ["엄마, 다음 생에는 내가 엄마의 엄마로 태어날게. 그때는 내가 더 잘해줄게.", "너랑 함께했던 시간까지 미워하지는 않을게. 잘 지내.", "우리 강아지, 나한테 와줘서 고마워. 네가 내 인생에 있었던 15년 동안 정말 많이 행복했어. 마지막에 아파하는 모습을 보면서 아무것도 해줄 수 없어서 너무 미안했어. 내가 조금만 더 일찍 알아챘으면 달라졌을까 하는 생각도 아직 해. 그런데 이제는 아프지 않았으면 좋겠어. 맛있는 것도 많이 먹고, 마음껏 뛰어다니고, 잠도 푹 자. 다음에 다시 만나면 그때도 나한테 와줘. 내가 꼭 알아볼게.", "할머니, 나 취업했어. 그렇게 보고 싶어 하던 손녀 어른 됐어. 좋은 옷도 사 입고 맛있는 것도 먹고 있어. 할머니가 해준 된장찌개가 아직도 제일 맛있어. 보고 싶다.", "아빠랑 마지막 통화할 때 바쁘다고 빨리 끊은 게 아직도 마음에 걸려. 그게 마지막일 줄 알았으면 한 시간이고 두 시간이고 이야기했을 텐데. 다음에 만나면 그동안 못 했던 이야기 다 할게. 사랑해.", "엄마, 나 이제 엄마 미워하는 거 그만할게. 나도 엄마도 서로에게 서툴렀던 것 같아. 어릴 때는 엄마가 왜 그렇게밖에 못 했는지 이해하지 못했는데, 이제 조금씩 알 것 같기도 해. 그렇다고 아팠던 기억이 없어지는 건 아니지만, 이제는 그 기억에 붙잡혀 살고 싶지 않아. 엄마도 행복했으면 좋겠어.", "언젠가 오늘을 떠올리면서 '그때 정말 잘 버텼다'고 웃을 수 있기를.", "졸업식 날 꽃다발 들고 와준 거, 그게 우리 마지막 사진이 될 줄 몰랐어. 고마웠어.", "할아버지, 이제 허리 안 아프시죠? 거기서는 마음껏 걸으세요.", "헤어지고 나서야 알았어. 네가 나를 얼마나 오래 기다려줬는지. 늦었지만 고마워.", "10년 우정이 이렇게 끝날 줄은 몰랐어. 그래도 네가 행복했으면 좋겠어. 진심이야.", "나비야, 창가에서 햇볕 쬐던 네 뒷모습이 아직도 눈에 선해. 고마웠어, 내 고양이.", "엄마 생일인데 미역국 끓여줄 사람이 없네. 올해는 내가 끓여서 엄마 사진 앞에 둘게.", "다음 생에도 너를 만나면, 그땐 내가 먼저 손 내밀게.", "선생님 덕분에 그 시절을 버틸 수 있었어요. 감사하다는 말을 끝내 전하지 못해서 여기에 남겨요.", "과거의 나에게. 그때 많이 힘들었지? 잘 견뎌줘서 고마워. 이제는 내가 너를 아껴줄게.", "우리 첫 자취방, 좁았지만 제일 따뜻했어. 거기서 웃던 우리를 오래 기억할게."],
     notes: [
-      { t: '읽씹 3일째', b: '답장 안 할 거면 처음부터 연락하지 말았어야지. 이제 내가 안 읽는다.' },
-      { t: '빌려간 돈', b: '이자는 됐고 원금만 돌려줘. 그게 우리 마지막 대화였으면 해.' },
-      { t: '환승이별', b: '그 사람이랑 잘 살아라. (진심 아님)' },
-      { t: '오늘부로 끝', b: '네 SNS 염탐, 오늘부로 끝. 진짜로.' },
-      { t: '전 직장에게', b: '퇴사하고 나니 속이 다 시원하다. 월요일이 무섭지 않아.' },
-      { t: '나 자신', b: '그런 사람한테 3년이나 쓴 나, 반성해. 그리고 이제 나한테 잘해줘.' },
-      { t: '친구였던 너', b: '뒤에서 내 얘기 한 거 다 알아. 그래도 고마웠던 건 고마웠어.' },
-      { t: '기념일', b: '기념일마다 까먹던 거, 사실 엄청 서운했어.' },
-      { t: '그날 밤', b: '하고 싶은 말이 너무 많았는데 결국 아무 말도 못 했다. 여기 다 적고 간다.' },
-      { t: '미련아', b: '제발 그만 좀 찾아와.' }
+      { t: "피해자 코스프레", b: "지가 잘못해놓고 피해자 코스프레하는 거 개역겨움" },
+      { t: "최악의 동료", b: "회사에서 만난 최악의 인간. 퇴사하고도 네 이름만 들으면 혈압 오른다." },
+      { t: "가족이라서", b: "너랑 가족이라는 게 제일 싫다." },
+      { t: "착한 사람 은퇴", b: "나도 이제 착한 사람 그만할래. ㅅㅂ" },
+      { t: "비겁한 이별", b: "헤어지자고 할 용기도 없어서 사람을 그렇게 질리게 만들었냐?" },
+      { t: "돌려받아라", b: "나한테 했던 말들 언젠가 너도 똑같이 겪어봤으면 좋겠다." },
+      { t: "아까운 시간", b: "내 인생에서 가장 아까웠던 건 너한테 쓴 시간이야." },
+      { t: "읽씹 장인", b: "답장 안 할 거면 차단을 해. 희망고문 그만해." },
+      { t: "환승", b: "헤어진 지 일주일 만에 프사 바뀐 거 봤다. 그래, 잘 먹고 잘 살아라." },
+      { t: "단톡방", b: "단톡방에서 나만 빼고 약속 잡은 거 다 알아. 앞으로도 나 안 끼워줘도 돼." },
+      { t: "빌려간 돈", b: "30만 원 빌려가 놓고 연락 끊은 너. 돈보다 사람 잃은 게 더 아깝다." },
+      { t: "팀장님께", b: "내 아이디어로 칭찬받으니까 좋았냐. 다음엔 네 머리로 생각해." },
+      { t: "예민한 거 아님", b: "'네가 예민한 거야'라는 말, 이제 안 믿어. 문제는 내가 아니라 너였어." },
+      { t: "새벽 연락", b: "새벽에 술 먹고 보고 싶다는 연락 하지 마. 이제 안 받는다." },
+      { t: "세 번째 생일", b: "내 생일 까먹은 거 이번이 세 번째야. 네 생일은 이제 내가 까먹을게." },
+      { t: "뒷담화", b: "앞에서는 웃고 뒤에서 내 얘기 하던 너, 다 들렸어." },
+      { t: "착한 척 그만", b: "싫다고 말 못 하고 다 받아주던 나, 이제 그만 착하게 굴자." }
     ],
     burnTotals: { 미련: 128, 분노: 96, 후회: 74, 눈물: 61, 집착: 52, 그리움: 110, 미안함: 43, 자존심: 37 },
     darts: [{ n: '익명의 X·07', s: 110 }, { n: '익명의 X·31', s: 85 }, { n: '익명의 X·52', s: 70 }, { n: '익명의 X·18', s: 55 }, { n: '익명의 X·44', s: 40 }]
@@ -463,6 +471,12 @@ const BID_KEY = 'bid';
 const SERVER_N = 3; // X룸 서버 수
 const Server = { get() { let s = 1; try { s = +localStorage.getItem('xr:server') || 1; } catch (e) { } s = s | 0; return s >= 1 && s <= SERVER_N ? s : 1; }, set(s) { try { localStorage.setItem('xr:server', String(s)); } catch (e) { } } };
 /* 매일 자정(한국 시간) 초기화되는 기록은 날짜가 붙은 칸에 저장 → 0시가 되면 새 칸에서 시작 */
+/* 4자리 비밀번호 확인용 해시(문서 id와 섞어서 저장 — 비밀번호 원문은 저장하지 않음) */
+function pinHash(id, pin) {
+  let a = 0x811c9dc5 | 0, b = 0x12345678 | 0; const s = String(id) + '|' + String(pin) + '|xroom-7am';
+  for (let r = 0; r < 3000; r++) { for (let i = 0; i < s.length; i++) { const ch = s.charCodeAt(i); a = Math.imul(a ^ ch, 16777619); b = Math.imul(b ^ (ch + r), 0x85ebca6b) ^ (b >>> 13); } a ^= b >>> 7; b ^= a << 3; }
+  return (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0');
+}
 const kstDay = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 const dayCol = base => base + '@' + kstDay();
 const SS = {
@@ -928,8 +942,25 @@ const Net = {
   newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); },
   _applyDel(t) {
     if (!t || typeof t.id !== 'string') return;
-    this.dels.set(t.id, t.own || '');
-    (this.localSubs[t.path] || []).forEach(s => s.removed(t.id, t.own));
+    this.dels.set(t.id, t);
+    (this.localSubs[t.path] || []).forEach(s => s.removed(t));
+  },
+  /* 삭제 표시가 유효한지: 비밀번호가 있는 기록은 비밀번호가 맞아야, 없는 기록은 작성한 브라우저여야 */
+  _delOk(t, doc) {
+    if (!t || !doc) return false;
+    if (doc.pk) return !!t.pin && pinHash(doc.id, String(t.pin)) === doc.pk;
+    return (t.own || '') === (doc.own || '');
+  },
+  removeWithPin(path, doc, pin) {
+    if (!doc || !doc.pk || !/^\d{4}$/.test(String(pin)) || pinHash(doc.id, String(pin)) !== doc.pk) return false;
+    const t = { path, id: doc.id, pin: String(pin) };
+    this._applyDel(t);
+    const L = this._localList(path), i = L.findIndex(d => d.id === doc.id);
+    if (i >= 0) { L.splice(i, 1); this._localSave(path); }
+    if (SB.ok) { SB.insert('_del', Object.assign({}, t)).catch(() => { }); return true; }
+    if (this.db && this.canWrite) { try { this.db.collection(path).doc(doc.id).delete().catch(() => { }); } catch (e) { } return true; }
+    if (typeof Lobby !== 'undefined') Lobby.broadcast({ op: 'del', path, id: doc.id, pin: String(pin) });
+    return true;
   },
   /** listen(path, {limit, where}, {added(doc, initial), removed(id)}) → unsubscribe */
   listen(path, opt, h) {
@@ -938,10 +969,10 @@ const Net = {
     const deliver = (doc, initial) => {
       if (dead || !doc || seen.has(doc.id) || this.hidden.has(doc.id)) return;
       if (opt.where && doc[opt.where[0]] !== opt.where[2]) return;
-      if (this.dels.has(doc.id) && (this.dels.get(doc.id) || '') === (doc.own || '')) return;
-      seen.set(doc.id, doc.own || ''); h.added(doc, initial);
+      if (this.dels.has(doc.id) && this._delOk(this.dels.get(doc.id), doc)) return;
+      seen.set(doc.id, doc); h.added(doc, initial);
     };
-    const lsub = { deliver, removed: (id, own) => { if (dead || !seen.has(id)) return; if (own !== undefined && (seen.get(id) || '') !== (own || '')) return; seen.delete(id); h.removed && h.removed(id); } };
+    const lsub = { deliver, removed: t => { const id = typeof t === 'string' ? t : t && t.id; if (dead || !seen.has(id)) return; if (typeof t !== 'string' && !this._delOk(t, seen.get(id))) return; seen.delete(id); h.removed && h.removed(id); } };
     (this.localSubs[path] = this.localSubs[path] || []).push(lsub);
     const lim = opt.limit || 200;
     this.onReady(async () => {
@@ -1024,7 +1055,7 @@ const Net = {
   ingest(msg, initial) {
     if (this.shared || !msg || typeof msg !== 'object' || !this.PATHS.includes(String(msg.path).split('@')[0])) return;
     const L = this._localList(msg.path);
-    if (msg.op === 'del') { const i = L.findIndex(d => d.id === msg.id); if (i >= 0 && L[i].own && L[i].own === msg.own) { L.splice(i, 1); this._localSave(msg.path); this._applyDel({ path: msg.path, id: msg.id, own: msg.own }); } return; }
+    if (msg.op === 'del') { const i = L.findIndex(d => d.id === msg.id); const t = { path: msg.path, id: msg.id, own: msg.own, pin: msg.pin }; if (i >= 0 && (L[i].own || L[i].pk) && this._delOk(t, L[i])) { L.splice(i, 1); this._localSave(msg.path); this._applyDel(t); } return; }
     const d = msg.doc; if (!d || typeof d !== 'object' || typeof d.id !== 'string' || d.id.length > 40) return;
     if (JSON.stringify(d).length > 40000 || L.some(x => x.id === d.id)) return;
     const doc = Object.assign({}, d, { ts: Math.min(+d.ts || Date.now(), Date.now()) });
@@ -2392,18 +2423,19 @@ function openLetterModal() {
   const n = GB.letters ? GB.letters.size : 0;
   openModal(`<div class="kicker">소원나무</div><h3>X에게 전하지 못한 말</h3>
     <p class="desc">나뭇잎 편지에 적어 소원나무에 걸어요. 걸린 편지는 다른 방문자도 읽을 수 있어요.</p>
-    <textarea class="letter" id="ltext" maxlength="300" placeholder="예) 고마웠어. 이제는 정말 안녕."></textarea><div class="count" id="lcount"></div><p class="notice">타인에 대한 비방이나 욕설 등 부적절한 내용은 삭제될 수 있습니다.</p>
+    <textarea class="letter" id="ltext" maxlength="300" placeholder="예) 고마웠어. 이제는 정말 안녕."></textarea><div class="count" id="lcount"></div>${pinField('lpin')}<p class="notice">타인에 대한 비방이나 욕설 등 부적절한 내용은 삭제될 수 있습니다.</p>
     <div class="swatches">${GB.leafCols.map((c, i) => `<button class="sw ${i === 0 ? 'on' : ''}" data-c="${i}" style="background:${c}" aria-label="잎 색"></button>`).join('')}</div>
     <div class="btns"><button class="btn ghost" data-a="read">걸린 편지 읽기 (${n})</button><button class="btn" data-a="hang" disabled>나무에 걸기</button></div>`, c => {
     const ta = c.querySelector('#ltext'), go = c.querySelector('[data-a=hang]');
     bindCounter(c, '#ltext', '#lcount', 300);
-    ta.addEventListener('input', () => { go.disabled = !ta.value.trim(); });
+    const upd = () => { go.disabled = !ta.value.trim() || !pinOk(pe.value); };
+    const pe = bindPin(c, '#lpin', upd); ta.addEventListener('input', upd);
     c.querySelectorAll('.sw').forEach(b => b.onclick = () => { c.querySelectorAll('.sw').forEach(x => x.classList.remove('on')); b.classList.add('on'); col = +b.dataset.c; });
     c.querySelector('[data-a=read]').onclick = () => openLetterList();
     go.onclick = () => {
-      const text = clean(ta.value, 300); if (!text) return;
+      const text = clean(ta.value, 300); if (!text || !pinOk(pe.value)) return;
       closeModal(); faceTowards(GB.tree[0], GB.tree[1]); Sound.sfx('swish');
-      Net.add(GB.LETTERS, { text, col });
+      const nid = Net.newId(); Net.add(GB.LETTERS, { text, col, pk: pinHash(nid, pe.value) }, nid);
       setTimeout(() => completeMission(0), 1600);
     };
     setTimeout(() => ta.focus(), 50);
@@ -2426,8 +2458,9 @@ function readLetter(id) {
     <div class="meta"><span>${d.seed ? '지난 방문자' : esc(clean(d.n, 14) || '익명')} · ${ago(d.ts)}</span><span>${Net.isMine(d) ? '내 편지' : ''}</span></div>
     <div class="react"><button data-k="h" class="${reacted.has(id + 'h') ? 'on' : ''}">♡ <b id="rh">0</b></button><button data-k="f" class="${reacted.has(id + 'f') ? 'on' : ''}">🌼 <b id="rf">0</b></button></div>
     <div class="btns"><button class="btn ghost" data-a="list">다른 편지</button><button class="btn" data-a="close">닫기</button></div>
-    <div class="meta"><span></span><span>${d.seed ? '' : `<button class="linkish" data-a="report">신고하기</button>`}${Net.admin && !d.seed ? ` · <button class="linkish" data-a="del">삭제(관리자)</button>` : ''}</span></div>`, c => {
+    <div class="meta"><span></span><span>${d.seed ? '' : `<button class="linkish" data-a="report">신고하기</button>`}${!d.seed && d.pk ? ` · <button class="linkish" data-a="pdel">삭제하기</button>` : ''}${Net.admin && !d.seed ? ` · <button class="linkish" data-a="del">삭제(관리자)</button>` : ''}</span></div>`, c => {
     renderReadCounts();
+    const pd = c.querySelector('[data-a=pdel]'); if (pd) pd.onclick = () => { GB.readingId = null; askDeletePin(GB.LETTERS, d); };
     c.querySelectorAll('.react button').forEach(b => b.onclick = () => {
       const k = b.dataset.k; if (reacted.has(id + k)) return;
       reacted.add(id + k); LS.set('reacted', [...reacted].slice(-500)); b.classList.add('on');
@@ -2866,7 +2899,7 @@ function openNoteModal(tab) {
   let body = '';
   if (tab === 'write') body = `<p class="desc">그동안 하지 못했던 말, 화났던 순간을 마음껏 적어요. 기록은 책장에 꽂히고, 다른 방문자에게 공개돼요.</p>
     <div class="swatches">${DL.noteCols.map((c, i) => `<button class="sw ${i === col ? 'on' : ''}" data-c="${i}" style="background:${c}"></button>`).join('')}</div>
-    <textarea class="notebody" id="nbody" maxlength="400" placeholder="적고 싶은 내용"></textarea><div class="count" id="ncount"></div><p class="notice">타인에 대한 비방이나 욕설 등 부적절한 내용은 삭제될 수 있습니다.</p>
+    <textarea class="notebody" id="nbody" maxlength="400" placeholder="적고 싶은 내용"></textarea><div class="count" id="ncount"></div>${pinField('npin')}<p class="notice">타인에 대한 비방이나 욕설 등 부적절한 내용은 삭제될 수 있습니다.</p>
     <div class="btns"><button class="btn ghost" data-a="no">닫기</button><button class="btn" data-a="go" disabled>기록하고 꽂기</button></div>`;
   else if (tab === 'shelf') body = list(DL.notes.slice().reverse().slice(0, 80));
   openModal(`<div class="kicker">데스노트</div><h3>${tab === 'write' ? '하고 싶은 말 기록하기' : `책장의 기록 ${DL.notes.length}권`}</h3>${tabs}${body}`, c => {
@@ -2875,14 +2908,15 @@ function openNoteModal(tab) {
     if (tab !== 'write') return;
     const tb = c.querySelector('#nbody'), go = c.querySelector('[data-a=go]');
     bindCounter(c, '#nbody', '#ncount', 400);
-    tb.addEventListener('input', () => { go.disabled = !tb.value.trim(); });
+    const upd = () => { go.disabled = !tb.value.trim() || !pinOk(pe.value); };
+    const pe = bindPin(c, '#npin', upd); tb.addEventListener('input', upd);
     c.querySelectorAll('.sw').forEach(b => b.onclick = () => { c.querySelectorAll('.sw').forEach(x => x.classList.remove('on')); b.classList.add('on'); col = +b.dataset.c; });
     c.querySelector('[data-a=no]').onclick = closeModal;
     go.onclick = () => {
-      const b = clean(tb.value, 400); if (!b) return;
+      const b = clean(tb.value, 400); if (!b || !pinOk(pe.value)) return;
       const t = '';
       closeModal(); faceTowards(-21, player.position.z);
-      Net.add(DL.NOTES, { t, b, col });
+      const nid = Net.newId(); Net.add(DL.NOTES, { t, b, col, pk: pinHash(nid, pe.value) }, nid);
       setTimeout(() => completeMission(1), 1500);
     };
     setTimeout(() => tb.focus(), 50);
@@ -2892,12 +2926,13 @@ function readNote(id) {
   const d = DL.noteById && DL.noteById.get(id); if (!d) return; Sound.sfx('paper');
   openModal(`<div class="kicker">DEATH NOTE · ${d.seed ? '지난 방문자' : esc(clean(d.n, 14) || '익명')}</div><h3>${esc(d.t || clean(d.b, 400).split('\n')[0].slice(0, 18) + (clean(d.b, 400).length > 18 ? '…' : ''))}</h3>
     <div class="reading" style="border-top:8px solid ${DL.noteCols[clamp(d.col | 0, 0, 5)]}">${esc(clean(d.b, 400))}</div>
-    <div class="meta"><span>${ago(d.ts)}${Net.isMine(d) ? ' · 내 기록' : ''}</span><span>${d.seed ? '' : `<button class="linkish" data-a="report">신고하기</button>`}${Net.admin && !d.seed ? ` · <button class="linkish" data-a="del">삭제(관리자)</button>` : ''}</span></div>
+    <div class="meta"><span>${ago(d.ts)}${Net.isMine(d) ? ' · 내 기록' : ''}</span><span>${d.seed ? '' : `<button class="linkish" data-a="report">신고하기</button>`}${!d.seed && d.pk ? ` · <button class="linkish" data-a="pdel">삭제하기</button>` : ''}${Net.admin && !d.seed ? ` · <button class="linkish" data-a="del">삭제(관리자)</button>` : ''}</span></div>
     <div class="btns"><button class="btn ghost" data-a="shelf">책장으로</button><button class="btn" data-a="close">닫기</button></div>`, c => {
     c.querySelector('[data-a=shelf]').onclick = () => openNoteModal('shelf');
     c.querySelector('[data-a=close]').onclick = closeModal;
     const rp = c.querySelector('[data-a=report]'); if (rp) rp.onclick = () => { Net.report('note', id); const i = DL.notes.indexOf(d); if (i >= 0) DL.notes.splice(i, 1); DL.noteById.delete(id); closeModal(); toast('신고가 접수되었어요. 내 화면에서 숨겼어요'); };
     const dl = c.querySelector('[data-a=del]'); if (dl) dl.onclick = () => { Net.remove(DL.NOTES, id); closeModal(); toast('삭제했어요'); };
+    const pd = c.querySelector('[data-a=pdel]'); if (pd) pd.onclick = () => askDeletePin(DL.NOTES, d);
   });
 }
 
@@ -3925,6 +3960,29 @@ $('#charBtn').addEventListener('click', e => {
 // 자정(한국 시간)이 지나면 낙서장·다트·꽃밭을 새로 불러옴
 { let lastDay = kstDay(); setInterval(() => { const d = kstDay(); if (d === lastDay) return; lastDay = d;
   if ((state.space === 'goodbye' || state.space === 'delete') && !state.transitioning) { toast('자정이 지나 꽃밭·다트·낙서장이 새로 시작돼요', 3200); setTimeout(() => { if (!state.mode && !state.ui) goTo(state.space); }, 1800); } }, 20000); }
+/* 4자리 비밀번호: 작성 칸 + 삭제 확인 창 */
+const pinField = id => `<div class="pinrow"><label for="${id}">삭제용 비밀번호</label><input id="${id}" class="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password" placeholder="0000"><span>나중에 지울 때 필요해요</span></div>`;
+const pinOk = v => /^\d{4}$/.test(v);
+function bindPin(c, sel, onChange) { const el = c.querySelector(sel); el.addEventListener('input', () => { el.value = el.value.replace(/\D/g, '').slice(0, 4); onChange && onChange(); }); return el; }
+let pinFails = 0, pinLockUntil = 0;
+function askDeletePin(path, doc, after) {
+  openModal(`<div class="kicker">기록 삭제</div><h3>비밀번호를 입력해 주세요</h3><p class="desc">작성할 때 정한 숫자 4자리를 입력하면 이 기록이 모두의 화면에서 지워져요.</p>
+    ${pinField('dpin').replace('<span>나중에 지울 때 필요해요</span>', '<span id="dmsg"></span>')}
+    <div class="btns"><button class="btn ghost" data-a="no">취소</button><button class="btn" data-a="go" disabled>삭제하기</button></div>`, c => {
+    const go = c.querySelector('[data-a=go]'), msg = c.querySelector('#dmsg');
+    const el = bindPin(c, '#dpin', () => { go.disabled = !pinOk(el.value); msg.textContent = ''; });
+    c.querySelector('[data-a=no]').onclick = closeModal;
+    const tryDel = () => {
+      if (!pinOk(el.value)) return;
+      if (Date.now() < pinLockUntil) { msg.textContent = '잠시 후 다시 시도해 주세요'; return; }
+      if (Net.removeWithPin(path, doc, el.value)) { pinFails = 0; closeModal(); toast('삭제했어요'); after && after(); return; }
+      pinFails++; el.value = ''; go.disabled = true;
+      if (pinFails >= 5) { pinLockUntil = Date.now() + 60000; pinFails = 0; msg.textContent = '5번 틀려서 1분 동안 잠겼어요'; } else msg.textContent = `비밀번호가 맞지 않아요 (${pinFails}/5)`;
+    };
+    go.onclick = tryDel; el.addEventListener('keydown', e => { if (e.key === 'Enter') tryDel(); });
+    setTimeout(() => el.focus(), 50);
+  });
+}
 function openCustom(first) {
   if (document.querySelector('#custom:not(.hidden)')) return;
   if (state.mode && ModeInput.h && ModeInput.h.exit) ModeInput.h.exit();
