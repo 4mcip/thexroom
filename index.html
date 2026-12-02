@@ -348,7 +348,7 @@ body.moding #toast{bottom:auto;top:150px}
 <div id="intro">
   <div>
     <div class="lines">
-      <p>이별은 끝났지만, 아직 정리되지 않은 것이 있나요?</p>
+      <p>떠나보냈지만, 아직 다 전하지 못한 마음이 있나요?</p>
       <p>이곳은 당신의 X를 정리하는 공간입니다.</p>
       <p>어떤 이별이든 접수 가능합니다.</p>
     </div>
@@ -380,11 +380,15 @@ const CONFIG = {
     trailerUrl: 'assets/trailer.mp4'
   },
   // 전시장 포스터·스틸 (벽 순서 = 크게 보기 넘기는 순서): 포스터 / 조찬모임 포스터 / 수지 이별 포스터 / 이진욱 이별 포스터 / 사강 스틸 3 / 지훈 스틸 3
+  // 회사망·공용 와이파이처럼 직접 연결이 막힌 곳에서도 서로 보이도록 하는 중계(TURN) 서버. 비어 있으면 직접 연결만 시도
+  turn: [],
   gallery: [
     { image: 'assets/g01.jpg', w: 1119, h: 1600 }, { image: 'assets/g02.jpg', w: 1119, h: 1600 },
     { image: 'assets/g03.jpg', w: 1119, h: 1600 }, { image: 'assets/g04.jpg', w: 1119, h: 1600 },
-    { image: 'assets/g05.jpg', w: 1067, h: 1600 }, { image: 'assets/g06.jpg', w: 1600, h: 1067 }, { image: 'assets/g07.jpg', w: 1066, h: 1600 },
-    { image: 'assets/g08.jpg', w: 1066, h: 1600 }, { image: 'assets/g09.jpg', w: 1600, h: 1067 }, { image: 'assets/g10.jpg', w: 1600, h: 1067 }
+    // 사강 · 지훈 스틸 번갈아서
+    { image: 'assets/g05.jpg', w: 1067, h: 1600 }, { image: 'assets/g08.jpg', w: 1066, h: 1600 },
+    { image: 'assets/g06.jpg', w: 1600, h: 1067 }, { image: 'assets/g09.jpg', w: 1600, h: 1067 },
+    { image: 'assets/g07.jpg', w: 1066, h: 1600 }, { image: 'assets/g10.jpg', w: 1600, h: 1067 }
   ],
   posters: [
     { image: 'assets/g02.jpg', label: 'MAIN POSTER', desc: '모두가 마음껏 슬퍼하기 위해서', hue: [200, 30] },
@@ -1548,7 +1552,7 @@ const P2P = {
   _try(key, s, gen) {
     return new Promise(resolve => {
       let room;
-      try { room = Trystero.joinRoom({ appId: this.APP }, `${key}-${s}`); } catch (e) { resolve(true); return; }
+      try { room = Trystero.joinRoom(Object.assign({ appId: this.APP }, CONFIG.turn && CONFIG.turn.length ? { turnConfig: CONFIG.turn } : {}), `${key}-${s}`); } catch (e) { resolve(true); return; }
       this.room = room; this.shard = s; this.peers = new Map();
       const pres = room.makeAction('pres');
       this.pres = pres;
@@ -2197,8 +2201,9 @@ function buildGoodbye() {
   const coinGeo = new THREE.CylinderGeometry(.09, .09, .018, 14), coinMat = clay('#e2b84a', { roughness: .35, metalness: .6 });
   const CC = 1500, coinsM = new THREE.InstancedMesh(coinGeo, coinMat, CC); coinsM.count = 0; coinsM.frustumCulled = false; G.add(coinsM);
   const coinIds = new Set();
-  const coinSpot = id => { const a = hash(id) * 6.28, r = .5 + Math.sqrt(hashN(id, 1)) * .42; return [px + Math.cos(a) * prx * r, pz + Math.sin(a) * prz * r]; };
-  function placeCoin(id) { if (coinIds.has(id) || coinsM.count >= CC) return; coinIds.add(id); const [x, z] = coinSpot(id); setInst(coinsM, coinsM.count, x, .08, z, 1.4, rand(-.2, .2), rand(0, 6), rand(-.2, .2)); coinsM.count++; coinsM.instanceMatrix.needsUpdate = true; }
+  // 동전은 연못이 아니라 가운데 분수 수반 안으로
+  const coinSpot = id => { const a = hash(id) * 6.28, r = .45 + Math.sqrt(hashN(id, 1)) * .78; return [px + Math.cos(a) * r, pz + Math.sin(a) * r]; };
+  function placeCoin(id) { if (coinIds.has(id) || coinsM.count >= CC) return; coinIds.add(id); const [x, z] = coinSpot(id); setInst(coinsM, coinsM.count, x, .64, z, 1.4, rand(-.2, .2), rand(0, 6), rand(-.2, .2)); coinsM.count++; coinsM.instanceMatrix.needsUpdate = true; }
   for (let i = 0; i < 30; i++) placeCoin('seed-c' + i);
   const ringM = new THREE.RingGeometry(.1, .16, 24);
   function splash(x, z) {
@@ -2207,7 +2212,7 @@ function buildGoodbye() {
     sparkle(new THREE.Vector3(x, .35, z), '#cdefff');
   }
   function throwCoin(id, from, mine) {
-    const [x, z] = coinSpot(id), to = new THREE.Vector3(x, .12, z);
+    const [x, z] = coinSpot(id), to = new THREE.Vector3(x, .66, z);
     const c = mesh(coinGeo, coinMat, [from.x, from.y, from.z], { cast: false }); G.add(c);
     const mid = from.clone().lerp(to, .5); mid.y += 2.4;
     Sound.sfx('coin');
