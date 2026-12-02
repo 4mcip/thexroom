@@ -232,6 +232,8 @@ body.mode-draw #joy,body.mode-dart #joy{display:none}
 #custom .nrow button{border:1px solid var(--line);background:var(--chip);border-radius:12px;width:46px;font-size:18px}
 #viewer{position:fixed;inset:0;z-index:47;display:grid;place-items:center;padding:20px;background:rgba(246,240,232,.95);opacity:0;pointer-events:none;transition:opacity .4s}
 #viewer.show{opacity:1;pointer-events:auto}
+#viewer .frame.gal{width:auto;max-width:min(1100px,86vw);padding:10px;position:relative}#viewer .frame.gal img{width:auto;max-width:100%;max-height:82vh;margin:0 auto}#viewer .gcount{text-align:center;font:600 12px 'Noto Sans KR';color:#8a7a6a;margin-top:8px;letter-spacing:.1em}
+.garrow{display:none;position:fixed;top:50%;transform:translateY(-50%);z-index:2;width:52px;height:52px;border-radius:50%;border:0;background:rgba(46,42,40,.78);color:#fff;font:400 34px/1 serif;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.2)}#gPrev{left:max(12px,3vw)}#gNext{right:max(12px,3vw)}#viewer.galmode .garrow{display:grid;place-items:center}@media (max-width:600px){.garrow{width:42px;height:42px;font-size:28px}#viewer .frame.gal{max-width:78vw}}
 #viewer .frame{width:min(860px,92vw);max-height:88vh;overflow:auto;background:#fff;padding:14px;border-radius:4px;box-shadow:0 20px 60px rgba(60,40,20,.18)}
 #viewer .frame.tall{width:min(420px,80vw)}
 #viewer canvas,#viewer img,#viewer video,#viewer .vid{width:100%;display:block;border-radius:2px}
@@ -377,17 +379,21 @@ const CONFIG = {
     detailUrl: 'https://search.naver.com/search.naver?where=nexearch&sm=top_hty&fbm=0&ie=utf8&query=%EC%8B%A4%EC%97%B0%EB%8B%B9%ED%95%9C+%EC%82%AC%EB%9E%8C%EB%93%A4%EC%9D%84+%EC%9C%84%ED%95%9C+%EC%9D%BC%EA%B3%B1+%EC%8B%9C+%EC%A1%B0%EC%B0%AC%EB%AA%A8%EC%9E%84&ackey=f2fpzxw7',
     trailerUrl: 'assets/trailer.mp4'
   },
+  // 전시장 포스터·스틸 (벽 순서 = 크게 보기 넘기는 순서): 포스터 / 조찬모임 포스터 / 수지 이별 포스터 / 이진욱 이별 포스터 / 사강 스틸 3 / 지훈 스틸 3
+  gallery: [
+    { image: 'assets/g01.jpg', w: 1119, h: 1600 }, { image: 'assets/g02.jpg', w: 1119, h: 1600 },
+    { image: 'assets/g03.jpg', w: 1119, h: 1600 }, { image: 'assets/g04.jpg', w: 1119, h: 1600 },
+    { image: 'assets/g05.jpg', w: 1067, h: 1600 }, { image: 'assets/g06.jpg', w: 1600, h: 1067 }, { image: 'assets/g07.jpg', w: 1066, h: 1600 },
+    { image: 'assets/g08.jpg', w: 1066, h: 1600 }, { image: 'assets/g09.jpg', w: 1600, h: 1067 }, { image: 'assets/g10.jpg', w: 1600, h: 1067 }
+  ],
   posters: [
-    { image: 'assets/poster.jpg', label: 'MAIN POSTER', desc: '끝났지만, 끝내고 싶어', hue: [18, 330] },
-    { image: null, label: 'TEASER POSTER', desc: '티저 포스터 — 공식 포스터로 교체 예정', hue: [215, 270] }
+    { image: 'assets/g02.jpg', label: 'MAIN POSTER', desc: '모두가 마음껏 슬퍼하기 위해서', hue: [200, 30] },
+    { image: 'assets/g01.jpg', label: 'TEASER POSTER', desc: '끝났지만, 끝내고 싶어', hue: [215, 270] }
   ],
   stills: [
-    { image: 'assets/still1.jpg', caption: '어떤 이별은 준비할 틈도 없이 찾아온다.', desc: '아침 일곱 시, 낯선 사람들이 한 테이블에 모인다. 저마다 끝내지 못한 이별을 안고서.', hue: [24, 340] },
-    { image: 'assets/still2.jpg', caption: '다시 만날 수 없는 존재도 있다.', desc: '떠난 사람, 떠나보낸 계절, 다시 오지 않을 하루. 이별의 모양은 생각보다 다양하다.', hue: [210, 260] },
-    { image: 'assets/still3.jpg', caption: '함께했던 시간까지 사라지는 것은 아니다.', desc: '끝난 관계 안에도 분명히 웃었던 날들이 있었다.', hue: [38, 12] },
-    { image: 'assets/still4.jpg', caption: '이별을 잘하는 방법은 사람마다 다르다.', desc: '누군가는 울고, 누군가는 화내고, 누군가는 아무렇지 않은 척한다.', hue: [160, 200] },
-    { image: null, caption: '떠나보낸다는 것이 반드시 잊는다는 의미는 아니다.', desc: '기억을 품은 채로도, 우리는 다음으로 걸어갈 수 있다.', hue: [280, 330] },
-    { image: null, caption: '어떤 관계는 끝나도 그 안의 사랑은 남는다.', desc: '그래서 이별은 끝이 아니라 하나의 방식이다.', hue: [350, 30] }
+    { image: 'assets/g06.jpg', caption: '', desc: '', hue: [30, 12] }, { image: 'assets/g05.jpg', caption: '', desc: '', hue: [210, 230] },
+    { image: 'assets/g07.jpg', caption: '', desc: '', hue: [60, 200] }, { image: 'assets/g09.jpg', caption: '', desc: '', hue: [210, 30] },
+    { image: 'assets/g10.jpg', caption: '', desc: '', hue: [36, 20] }, { image: 'assets/g08.jpg', caption: '', desc: '', hue: [30, 210] }
   ],
   doors: {
     goodbye: { kicker: 'A · SPACE 02-A', title: 'GOODBYE ROOM', quote: '“마지막 인사를 건네고 싶다.”',
@@ -3343,19 +3349,17 @@ function buildArchive() {
     if (img) { const im = new Image(); im.onload = () => { tex.image = im; tex.needsUpdate = true; fit(im.width / im.height); }; im.src = img; }
     return pic;
   };
-  const wallItems = [{ k: 'p', i: 0 }, { k: 's', i: 0 }, { k: 's', i: 1 }, { k: 's', i: 2 }, { k: 's', i: 3 }, { k: 's', i: 4 }, { k: 's', i: 5 }, { k: 'p', i: 1 }];
-  const widths = wallItems.map(it => (it.k === 'p' ? 2.7 : 3.5) + .5), GAP = .75, total = widths.reduce((a, b) => a + b, 0) + GAP * (widths.length - 1);
+  const GL = CONFIG.gallery, isPort = g => g.h > g.w;
+  const widths = GL.map(g => (isPort(g) ? 2.3 : 3.3) + .5), GAP = .55, total = widths.reduce((a, b) => a + b, 0) + GAP * (widths.length - 1);
   let cur = 2.4 - total / 2; const xs = widths.map(w => { const x = cur + w / 2; cur += w + GAP; return x; });
-  wallItems.forEach((it, n) => {
+  GL.forEach((gi, n) => {
     const x = xs[n], grp = new THREE.Group(); grp.position.set(x, 4.4, -16.6); G.add(grp);
-    const isP = it.k === 'p', P = isP ? CONFIG.posters[it.i] : CONFIG.stills[it.i];
-    const pic = hangFrame(grp, P.image, isP ? posterCanvas(it.i) : stillCanvas(it.i), isP ? 2.7 : 3.5, isP ? 4.1 : 2.8);
-    grp.add(mesh(lathe([[0, 0], [.14, 0], [.2, .1], [.32, .4], [0, .4]], 16), goldM, [0, 2.7, .35], { rot: [Math.PI / 1.5, 0, 0], cast: false }));
-    grp.add(mesh(new THREE.PlaneGeometry(isP ? 3.8 : 4.6, 5.6), additive('#fff3da', .3, { map: glowTex }), [0, -.2, .03], { cast: false, receive: false }));
-    const cap = textPlane(isP ? [{ t: P.label, size: 32, font: '"Cormorant Garamond", serif', weight: 600, color: '#8a7456', spacing: 6 }] : [{ t: P.caption, size: 30, color: '#4f4338', weight: 700 }], 3.6, .38); cap.position.set(0, -2.75, .05); grp.add(cap);
-    G.add(mesh(new THREE.CircleGeometry(1.6, 24), additive('#fff0d0', .2, { map: glowTex }), [x, .05, -14.9], { rot: [-Math.PI / 2, 0, 0], cast: false, receive: false }));
-    if (isP) addInter(S, { id: 'poster' + it.i, pos: [x, -14.1], r: 2.3, label: `${P.label} 크게 보기`, meshes: [pic], action: () => openPoster(it.i), view: 'poster' + it.i });
-    else addInter(S, { id: 'still' + it.i, pos: [x, -14.1], r: 2.3, label: `스틸컷 ${String(it.i + 1).padStart(2, '0')} 크게 보기`, meshes: [pic], action: () => openStill(it.i), view: 'still' + it.i });
+    const ph = document.createElement('canvas'); ph.width = gi.w / 8 | 0; ph.height = gi.h / 8 | 0; { const g = ph.getContext('2d'); g.fillStyle = '#e9e1d4'; g.fillRect(0, 0, ph.width, ph.height); }
+    const pic = hangFrame(grp, gi.image, ph, isPort(gi) ? 2.3 : 3.3, isPort(gi) ? 3.6 : 2.4);
+    grp.add(mesh(lathe([[0, 0], [.14, 0], [.2, .1], [.32, .4], [0, .4]], 16), goldM, [0, 2.6, .35], { rot: [Math.PI / 1.5, 0, 0], cast: false }));
+    grp.add(mesh(new THREE.PlaneGeometry(isPort(gi) ? 3.4 : 4.4, 5.2), additive('#fff3da', .3, { map: glowTex }), [0, -.2, .03], { cast: false, receive: false }));
+    G.add(mesh(new THREE.CircleGeometry(1.5, 24), additive('#fff0d0', .2, { map: glowTex }), [x, .05, -14.9], { rot: [-Math.PI / 2, 0, 0], cast: false, receive: false }));
+    addInter(S, { id: 'gal' + n, pos: [x, -14.1], r: 2.1, label: '크게 보기', meshes: [pic], action: () => openGallery(n), view: 'gal' + n });
   });
   // front display table with the rest of the stills on easels (facing into the room)
   G.add(mesh(roundedBox(27, .9, 2, .12, 3), clay('#f6f0e6'), [3.6, .45, 12.6])); G.add(mesh(roundedBox(27.2, .08, 2.1, .03, 2), goldM, [3.6, .92, 12.6], { cast: false }));
@@ -3553,16 +3557,19 @@ function openTrailer(tr) {
     v.insertAdjacentHTML('beforeend', `<div class="cap">${esc(CONFIG.movie.title)}</div><div class="vmeta">OFFICIAL TRAILER · ${esc(CONFIG.movie.release)}${CONFIG.movie.trailerUrl ? '' : ' · 공식 예고편 제공 시 교체'}</div>`);
   });
 }
-function openPoster(i) {
-  Sound.sfx('click'); markViewed('poster' + i);
-  const P = CONFIG.posters[i];
-  openViewer(v => { v.appendChild(imgOrCanvas(P.image, () => posterCanvas(i, 800, 1200))); v.insertAdjacentHTML('beforeend', `<div class="cap">${esc(P.label)}</div><div class="dsc">${esc(P.desc)}</div>`); }, true);
+/* 포스터·스틸 크게 보기 — 좌우 화살표/키보드/스와이프로 넘기기 (끝에서 처음으로 이어짐) */
+function openGallery(i) {
+  const GL = CONFIG.gallery, n = GL.length; i = ((i % n) + n) % n;
+  Sound.sfx('click'); markViewed('gal' + i); AR.galIdx = i;
+  openViewer(v => {
+    v.classList.add('gal');
+    const img = new Image(); img.src = GL[i].image; img.alt = ''; v.appendChild(img);
+    v.insertAdjacentHTML('beforeend', `<div class="gcount">${i + 1} / ${n}</div>`);
+  });
+  $('#viewer').classList.add('galmode');
 }
-function openStill(i) {
-  Sound.sfx('click'); markViewed('still' + i);
-  const s = CONFIG.stills[i];
-  openViewer(v => { v.appendChild(imgOrCanvas(s.image, () => stillCanvas(i, 1280, 880))); v.insertAdjacentHTML('beforeend', `<div class="cap">${esc(s.caption)}</div><div class="dsc">${esc(s.desc)}</div><div class="vmeta">STILL ${String(i + 1).padStart(2, '0')} · THE ARCHIVE</div>`); });
-}
+function openPoster(i) { openGallery(i === 0 ? 1 : 0); }
+function openStill(i) { openGallery(4 + (i | 0)); }
 function openGift(force) {
   if (state.giftOpened) { showGiftMsg(); return; }
   if (!AR.ready() && !force) {
@@ -3758,9 +3765,16 @@ $('#portalLater').addEventListener('click', () => { hidePortalMsg(); toast('준�
 
 /* ---------------- viewer ---------------- */
 function openViewer(fill, tall) {
-  const v = $('#viewerFrame'); v.innerHTML = ''; v.classList.toggle('tall', !!tall); fill(v);
+  const v = $('#viewerFrame'); v.innerHTML = ''; v.classList.toggle('tall', !!tall); v.classList.remove('gal'); $('#viewer').classList.remove('galmode'); fill(v);
   if (!$('#viewer').classList.contains('show')) { $('#viewer').classList.add('show'); state.ui++; }
 }
+// 갤러리 넘기기 버튼
+{ const mk = (id, txt, d) => { const b = document.createElement('button'); b.id = id; b.className = 'garrow'; b.innerHTML = txt; b.setAttribute('aria-label', d < 0 ? '이전 사진' : '다음 사진');
+    b.addEventListener('click', e => { e.stopPropagation(); if (typeof openGallery === 'function') openGallery((AR.galIdx || 0) + d); }); $('#viewer').appendChild(b); };
+  mk('gPrev', '‹', -1); mk('gNext', '›', 1);
+  addEventListener('keydown', e => { if (!$('#viewer').classList.contains('galmode') || !$('#viewer').classList.contains('show')) return; if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); openGallery((AR.galIdx || 0) - 1); } if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); openGallery((AR.galIdx || 0) + 1); } }, true);
+  let sx = null; $('#viewerFrame').addEventListener('touchstart', e => { if ($('#viewer').classList.contains('galmode')) sx = e.touches[0].clientX; }, { passive: true });
+  $('#viewerFrame').addEventListener('touchend', e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 45) openGallery((AR.galIdx || 0) + (dx < 0 ? 1 : -1)); }, { passive: true }); }
 function closeViewer() { if ($('#viewer').classList.contains('show')) { if (space && space.trailer && space.trailer.video) space.trailer.video.play().catch(() => { }); $('#viewer').classList.remove('show'); state.ui = Math.max(0, state.ui - 1); $('#viewerFrame').innerHTML = ''; } }
 $('#viewerClose').addEventListener('click', closeViewer);
 $('#viewer').addEventListener('click', e => { if (e.target.id === 'viewer') closeViewer(); });
