@@ -2202,7 +2202,8 @@ function buildGoodbye() {
   const CC = 1500, coinsM = new THREE.InstancedMesh(coinGeo, coinMat, CC); coinsM.count = 0; coinsM.frustumCulled = false; G.add(coinsM);
   const coinIds = new Set();
   // 동전은 연못이 아니라 가운데 분수 수반 안으로
-  const coinSpot = id => { const a = hash(id) * 6.28, r = .45 + Math.sqrt(hashN(id, 1)) * .78; return [px + Math.cos(a) * r, pz + Math.sin(a) * r]; };
+  const mix = s => { let h = Math.floor(hash(s) * 4294967296) | 0; h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+  const coinSpot = id => { const a = mix(id + 'a') * 6.28, r = .45 + Math.sqrt(mix(id + 'r')) * .78; return [px + Math.cos(a) * r, pz + Math.sin(a) * r]; };
   function placeCoin(id) { if (coinIds.has(id) || coinsM.count >= CC) return; coinIds.add(id); const [x, z] = coinSpot(id); setInst(coinsM, coinsM.count, x, .64, z, 1.4, rand(-.2, .2), rand(0, 6), rand(-.2, .2)); coinsM.count++; coinsM.instanceMatrix.needsUpdate = true; }
   for (let i = 0; i < 30; i++) placeCoin('seed-c' + i);
   const ringM = new THREE.RingGeometry(.1, .16, 24);
