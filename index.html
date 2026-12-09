@@ -82,6 +82,7 @@ body.moding #hint{display:none}
 #question p{margin:2px 0;font:400 14px 'Gowun Batang',serif;color:#6d6870;text-shadow:0 1px 10px rgba(255,255,255,.9)}
 
 /* modal */
+#modal.over{z-index:46}
 #modal{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:rgba(20,16,22,.28);opacity:0;pointer-events:none;transition:opacity .3s;padding:16px}
 #modal.show{opacity:1;pointer-events:auto}
 #card{width:min(460px,100%);max-height:calc(100vh - 32px);overflow:auto;border-radius:24px;padding:26px 24px 20px;box-shadow:0 24px 70px rgba(0,0,0,.25);transform:translateY(16px) scale(.98);transition:transform .35s cubic-bezier(.2,.9,.3,1.2)}
@@ -1160,7 +1161,7 @@ function feed(msg) {
 }
 function ripple() { const r = $('#ripple'); for (let i = 0; i < 3; i++) setTimeout(() => { const el = document.createElement('i'); r.appendChild(el); setTimeout(() => el.remove(), 2700); }, i * 420); }
 function openModal(html, bind) { const was = $('#modal').classList.contains('show'); $('#card').innerHTML = html; $('#card').scrollTop = 0; $('#modal').classList.add('show'); if (!was) state.ui++; bind && bind($('#card')); }
-function closeModal() { if ($('#modal').classList.contains('show')) { $('#modal').classList.remove('show'); state.ui = Math.max(0, state.ui - 1); } }
+function closeModal() { if ($('#modal').classList.contains('show')) { $('#modal').classList.remove('show'); state.ui = Math.max(0, state.ui - 1); } if ($('#modal').classList.contains('over')) { $('#modal').classList.remove('over'); const cp = $('#custom'); if (cp) cp.style.visibility = ''; } }
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
 function popAt(x, y, text, color) { const p = document.createElement('div'); p.className = 'pop'; p.textContent = text; p.style.left = x + 'px'; p.style.top = y + 'px'; if (color) p.style.color = color; document.body.appendChild(p); setTimeout(() => p.remove(), 1300); }
 function project(v) { const p = v.clone().project(camera); return { x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight }; }
@@ -4028,12 +4029,13 @@ function openCustom(first) {
     const newNick = clean(nickDraft, 12) || randomNick();
     if (!first && newNick !== oldNick) {
       ME.nick = oldNick;
+      const cp = $('#custom'); cp.style.visibility = 'hidden'; $('#modal').classList.add('over');
       openModal(`<div class="kicker">MY X CHARACTER</div><h3>닉네임을 바꾸면 다시 입장해요</h3>
         <p class="desc">'${esc(newNick)}'(으)로 바꾸면 지금까지 둘러본 기록은 초기화되고,<br>처음 공간(X ROOM)부터 다시 입장해요. 괜찮으신가요?</p>
         <div class="note">남긴 편지·소원·데스노트 같은 기록은 그대로 남아 있어요.</div>
         <div class="btns"><button class="btn ghost" data-a="keep">닉네임은 그대로 두기</button><button class="btn" data-a="go">바꾸고 다시 입장하기</button></div>`, c => {
-        c.querySelector('[data-a=keep]').onclick = () => { closeModal(); nickDraft = oldNick; finish(oldNick); };
-        c.querySelector('[data-a=go]').onclick = () => { closeModal(); finish(newNick); if (typeof restartAll === 'function') restartAll(); else goTo('xroom'); };
+        c.querySelector('[data-a=keep]').onclick = () => { closeModal(); $('#modal').classList.remove('over'); cp.style.visibility = ''; nickDraft = oldNick; finish(oldNick); };
+        c.querySelector('[data-a=go]').onclick = () => { closeModal(); $('#modal').classList.remove('over'); cp.style.visibility = ''; finish(newNick); if (typeof restartAll === 'function') restartAll(); else goTo('xroom'); };
       });
       return;
     }
