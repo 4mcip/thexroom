@@ -467,6 +467,7 @@ function clean(s, max) {
 const BID_KEY = 'bid';
 const SERVER_N = 3; // X룸 서버 수
 const Server = { get() { let s = 1; try { s = +localStorage.getItem('xr:server') || 1; } catch (e) { } s = s | 0; return s >= 1 && s <= SERVER_N ? s : 1; }, set(s) { try { localStorage.setItem('xr:server', String(s)); } catch (e) { } } };
+const TTL12 = 12 * 3600 * 1000; // 꽃밭·동전·낙서벽: 남긴 지 12시간 뒤 사라짐
 /* 매일 자정(한국 시간) 초기화되는 기록은 날짜가 붙은 칸에 저장 → 0시가 되면 새 칸에서 시작 */
 /* 4자리 비밀번호 확인용 해시(문서 id와 섞어서 저장 — 비밀번호 원문은 저장하지 않음) */
 function pinHash(id, pin) {
@@ -869,18 +870,43 @@ marker.rotation.x = -Math.PI / 2; scene.add(marker);
    - 공간 기록은 X룸(접속 서버) 번호와 무관하게 하나의 공용 DB에 영구 누적
      1순위 Supabase(CONFIG.supabase) → 2순위 Claude 아티팩트 DB → 3순위 접속자끼리 공유(임시)
    ===================================================================== */
+const DocCache = new Map(); // 목록에서 불러온 기록(나무·책장에 없는 오래된 글 포함)
 const SB = {
-  client: null, ok: false, live: false, cols: {}, maxId: {}, lobbyCh: null, lobbyMap: new Map(),
+  client: null, ok: false, live: false, cols: {}, maxId: {}, loaded: new Set(), lobbyCh: null, lobbyMap: new Map(),
   init() {
     const c = CONFIG.supabase;
     if (!c || !c.url || !c.key || !window.supabase) return false;
     try { this.client = window.supabase.createClient(c.url, c.key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }, realtime: { params: { eventsPerSecond: 20 } } }); } catch (e) { return false; }
-    this.client.channel('xr-records').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'records' }, p => {
-      const r = p && p.new; if (!r || r.hidden) return; this._row(r, false);
-    }).subscribe(st => { this.live = st === 'SUBSCRIBED'; updateOnline(); });
     this.ok = true;
-    setInterval(() => this.poll(), 15000); // 실시간 연결이 끊겼을 때를 대비한 보충 조회
+    this.resub();
+    setInterval(() => { if (!this.live) this.poll(); }, 15000); // 실시간 연결이 끊겼을 때만 보충 조회
     return true;
+  },
+  /* 지금 보고 있는 방의 기록만 실시간으로 받기 (다른 방·방문 집계 기록은 안 받음 → 실시간 메시지 사용량 절약) */
+  activeCols() { return Object.keys(this.cols).filter(k => this.cols[k] && this.cols[k].length); },
+  resub() {
+    clearTimeout(this._rs); this._rs = setTimeout(() => {
+      if (!this.ok) return;
+      const cols = this.activeCols().concat('_del').sort(), sig = cols.join('|');
+      if (sig === this._sig && this.ch) return; this._sig = sig;
+      if (this.ch) { try { this.client.removeChannel(this.ch); } catch (e) { } this.ch = null; this.live = false; }
+      const filter = 'col=in.(' + cols.map(c => '"' + c + '"').join(',') + ')';
+      this.ch = this.client.channel('xr-rec-' + Math.random().toString(36).slice(2, 7)).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'records', filter }, p => {
+        const r = p && p.new; if (!r || r.hidden) return; this._row(r, false);
+      }).subscribe(st => { this.live = st === 'SUBSCRIBED'; if (st === 'SUBSCRIBED') this.poll(); updateOnline(); });
+    }, 300);
+  },
+  /* 목록용 조회: 검색·정렬·페이지 단위로 필요한 만큼만 */
+  async page(col, { q = '', field = 'text', sort = 'new', offset = 0, limit = 60, ids = null } = {}) {
+    let qb = this.client.from('records').select('id,doc', { count: offset === 0 && !ids ? 'exact' : undefined }).eq('col', col);
+    if (ids) qb = qb.in('doc->>id', ids);
+    if (q) qb = qb.ilike('doc->>' + field, '%' + q.replace(/[%_]/g, '') + '%');
+    qb = qb.order('id', { ascending: sort === 'old' });
+    if (!ids) qb = qb.range(offset, offset + limit - 1);
+    const { data, error, count } = await qb; if (error) throw error;
+    const docs = (data || []).map(r => r.doc).filter(d => d && typeof d.id === 'string' && !Net.hidden.has(d.id) && !(Net.dels.has(d.id) && Net._delOk(Net.dels.get(d.id), d)));
+    docs.forEach(d => DocCache.set(d.id, d));
+    return { docs, count, raw: (data || []).length };
   },
   _row(r, initial) {
     if (r.id > (this.maxId[r.col] || 0)) this.maxId[r.col] = r.id;
@@ -888,20 +914,20 @@ const SB = {
     if (r.col === '_del') { Net._applyDel(d); return; }
     (this.cols[r.col] || []).forEach(f => f(d, initial));
   },
-  async load(col, limit) {
+  async load(col, limit, since) {
     // Supabase는 한 번에 최대 1000줄만 주므로 1000줄씩 나눠서 받아옴
     const all = [];
     for (let from = 0; from < limit; from += 1000) {
       const to = Math.min(limit, from + 1000) - 1;
-      const { data, error } = await this.client.from('records').select('id,col,doc').eq('col', col).order('id', { ascending: false }).range(from, to);
+      const { data, error } = await this.client.from('records').select('id,col,doc').eq('col', col).gt('created_at', since || '1970-01-01T00:00:00Z').order('id', { ascending: false }).range(from, to);
       if (error) throw error;
       all.push(...data); if (data.length < to - from + 1) break;
     }
-    all.reverse().forEach(r => this._row(r, true));
+    all.reverse().forEach(r => this._row(r, true)); this.loaded.add(col);
   },
   async poll() {
     if (!this.ok) return;
-    for (const col of Object.keys(this.cols).concat('_del')) {
+    for (const col of this.activeCols().concat('_del').filter(c => this.loaded.has(c))) { // 처음 불러오기 전엔 보충 조회 안 함
       try {
         const { data } = await this.client.from('records').select('id,col,doc').eq('col', col).gt('id', this.maxId[col] || 0).order('id', { ascending: true }).limit(500);
         (data || []).forEach(r => this._row(r, false));
@@ -989,20 +1015,23 @@ const Net = {
     const deliver = (doc, initial) => {
       if (dead || !doc || seen.has(doc.id) || this.hidden.has(doc.id)) return;
       if (opt.where && doc[opt.where[0]] !== opt.where[2]) return;
+      if (opt.ttl && Date.now() - (+doc.ts || 0) > opt.ttl) return; // 남긴 지 오래된 기록은 표시 안 함
       if (this.dels.has(doc.id) && this._delOk(this.dels.get(doc.id), doc)) return;
       seen.set(doc.id, doc); h.added(doc, initial);
     };
     const lsub = { deliver, removed: t => { const id = typeof t === 'string' ? t : t && t.id; if (dead || !seen.has(id)) return; if (typeof t !== 'string' && !this._delOk(t, seen.get(id))) return; seen.delete(id); h.removed && h.removed(id); } };
     (this.localSubs[path] = this.localSubs[path] || []).push(lsub);
     const lim = opt.limit || 200;
+    // 유효시간(ttl)이 있는 기록: 남긴 사람 기준 시간이 지나면 화면에서도 사라짐
+    const sweep = opt.ttl ? setInterval(() => { const now = Date.now(); [...seen].forEach(([id, d]) => { if (now - (+d.ts || 0) > opt.ttl) { seen.delete(id); h.removed && h.removed(id); } }); }, 30000) : 0;
     this.onReady(async () => {
       if (dead) return;
       if (SB.ok) {
-        (SB.cols[path] = SB.cols[path] || []).push(deliver);
+        (SB.cols[path] = SB.cols[path] || []).push(deliver); SB.resub();
         try {
           if (!SB.delLoaded) { SB.delLoaded = SB.load('_del', 3000).catch(() => { }); }
           await SB.delLoaded;
-          await SB.load(path, lim);
+          await SB.load(path, lim, opt.ttl ? new Date(Date.now() - opt.ttl - 600000).toISOString() : null);
           this._migrate(path, seen);
         } catch (e) { this._localList(path).forEach(d => deliver(d, true)); }
         h.ready && h.ready(); return;
@@ -1029,9 +1058,9 @@ const Net = {
       }, err => { clearTimeout(timer); h.ready && h.ready(); });
     });
     return () => {
-      dead = true; if (unsub) try { unsub(); } catch (e) { }
+      dead = true; clearInterval(sweep); if (unsub) try { unsub(); } catch (e) { }
       const a = this.localSubs[path]; if (a) a.splice(a.indexOf(lsub), 1);
-      const b = SB.cols[path]; if (b && b.indexOf(deliver) >= 0) b.splice(b.indexOf(deliver), 1);
+      const b = SB.cols[path]; if (b && b.indexOf(deliver) >= 0) { b.splice(b.indexOf(deliver), 1); SB.resub(); }
     };
   },
   /* 예전 방식(기기 저장)으로 내가 남긴 기록 중 공용 DB에 없는 것을 한 번 올려서 보존 */
@@ -1949,7 +1978,7 @@ function openDoorModal(key) {
    SPACE 02-A · GOODBYE ROOM — 기억이 하나씩 쌓여 완성되는 작은 정원
    ===================================================================== */
 const GB = {
-  LETTERS: 'gb/v1/letters', REACT: 'gb/v1/reactions', get FLOWERS() { return dayCol('gb/v1/flowers'); }, COINS: 'gb/v1/coins',
+  LETTERS: 'gb/v1/letters', REACT: 'gb/v1/reactions', FLOWERS: 'gb/v2/flowers', COINS: 'gb/v2/coins',
   leafCols: ['#fff8ec', '#ffd9de', '#fff0b0', '#cdeedd', '#e6dcff'],
   flowerKinds: [{ k: 'tulip', name: '튤립', h: .55 }, { k: 'daisy', name: '데이지', h: .5 }, { k: 'rose', name: '장미', h: .5 }, { k: 'bell', name: '은방울꽃', h: .45 }, { k: 'sun', name: '해바라기', h: .95 }],
   flowerCols: ['#ff9fb2', '#ffd166', '#ffffff', '#c3a6ff', '#ff7b7b', '#8fd3ff', '#ffb37a'],
@@ -2062,7 +2091,7 @@ function buildGoodbye() {
 
     branchEnds.push(end);
   });
-  const foliage = new THREE.Group(); foliage.scale.set(1.6, 1.22, 1.6); foliage.position.y = -.55; foliage.visible = false; crown.add(foliage); // 나뭇잎 없이 편지만
+  const foliage = new THREE.Group(); foliage.scale.set(1.6, 1.22, 1.6); foliage.position.y = -.55; crown.add(foliage);
   const leafCols = ['#b5d98a', '#9cb89a', '#7fc06a', '#c6e3a0', '#8fae86'];
   const blobs = [];
   branchEnds.forEach(e => { for (let k = 0; k < 3; k++) blobs.push([e.x + rand(-.45, .45), e.y + rand(.0, .5), e.z + rand(-.45, .45), rand(.4, .66)]); });
@@ -2085,89 +2114,100 @@ function buildGoodbye() {
   tree.add(instanced(new THREE.SphereGeometry(.45, 12, 9), clay('#ffffff', { roughness: .9 }), tbush, { receive: true }));
   circleCol(S, GB.tree[0], GB.tree[1], 2.1);
   GB.treeGap = GAP;
-  const notesGroup = new THREE.Group(); crown.add(notesGroup);
+  // ===== 편지 = 나뭇잎: 초록 잎 덩어리 겉면에 편지 잎이 하나씩 돋아남 (최근 LEAFCAP장, 나머지는 목록에서) =====
+  const LEAFCAP = lowPower ? 500 : 900;
+  const FSC = new THREE.Vector3(1.6, 1.22, 1.6), FPO = new THREE.Vector3(0, -.55, 0);
+  const slotPos = [], slotQuat = [], slotScale = [];
+  { // 잎 덩어리 바깥 겉면에만 (다른 덩어리 속에 묻히는 자리는 제외)
+    const area = blobs.map(b => b[3] * b[3]), tot = area.reduce((a, b) => a + b, 0), cum = []; area.reduce((acc, v, i) => (cum[i] = acc + v / tot), 0);
+    const inside = (x, y, z, skip) => blobs.some((c, ci) => ci !== skip && ((x - c[0]) / c[3]) ** 2 + ((y - c[1]) / (c[3] * .82)) ** 2 + ((z - c[2]) / c[3]) ** 2 < .97);
+    for (let q = 0; slotPos.length < LEAFCAP && q < LEAFCAP * 12; q++) {
+      const pr = hashN('lb', q); let bi = cum.findIndex(c => pr <= c); if (bi < 0) bi = blobs.length - 1; const b = blobs[bi];
+      const u = hashN('lu', q) * Math.PI * 2, v = Math.asin(hashN('lv', q) * 1.45 - .6), cv = Math.cos(v);
+      const dir = new THREE.Vector3(Math.cos(u) * cv, Math.sin(v), Math.sin(u) * cv);
+      const lx = b[0] + dir.x * b[3] * 1.05, ly = b[1] + dir.y * b[3] * .82 * 1.05, lz = b[2] + dir.z * b[3] * 1.05;
+      if (inside(lx, ly, lz, bi)) continue;
+      const p = new THREE.Vector3(lx, ly, lz).multiply(FSC).add(FPO);
+      const nrm = new THREE.Vector3(dir.x, dir.y * .35, dir.z).normalize(); // 땅에서 올려다봐도 잎 앞면이 보이도록 살짝 세움
+      const qt = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), nrm).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), hashN('lr', q) * 6.28));
+      slotPos.push(p); slotQuat.push(qt); slotScale.push(.9 + hashN('ls', q) * .3);
+    }
+  }
+  const leafShape = new THREE.Shape(); leafShape.moveTo(0, -.09); leafShape.bezierCurveTo(.1, -.07, .1, .05, 0, .12); leafShape.bezierCurveTo(-.1, .05, -.1, -.07, 0, -.09); // 통통한 잎 모양
+  const leafGeo = new THREE.ShapeGeometry(leafShape, 8).scale(1.7, 1.7, 1).translate(0, .05, 0);
+  const leafMesh = new THREE.InstancedMesh(leafGeo, new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#6a6258', side: THREE.DoubleSide }), slotPos.length); // 그늘진 아랫면에서도 편지 잎이 보이도록 살짝 밝게
+  leafMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(slotPos.length * 3).fill(1), 3); leafMesh.frustumCulled = false; leafMesh.castShadow = false;
+  const notesGroup = new THREE.Group(); crown.add(notesGroup); notesGroup.add(leafMesh);
+  // 잎맥(가운데 선)
+  const ribMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(.012, .3).translate(0, .06, 0), basic('#c9a890', { side: THREE.DoubleSide }), slotPos.length); ribMesh.frustumCulled = false; notesGroup.add(ribMesh);
   const tl = labelSprite('01', '소원나무', 'goodbye'); tl.position.set(GB.tree[0], 6.2, GB.tree[1] + 4.8); G.add(tl);
-  const cardGeo = roundedBox(.27, .36, .014, .012, 2), knotGeo = new THREE.SphereGeometry(.03, 8, 6);
-  // 달랑이는 종이마다 적힌 내용을 작은 글씨로 (최근 160장까지)
-  const txtGeo = new THREE.PlaneGeometry(.245, .33), textQ = [];
-  function noteText(card, text) {
-    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 172; const g = cv.getContext('2d');
-    g.fillStyle = '#4e3f35'; g.font = '600 14px "Gowun Batang","Noto Sans KR",serif'; g.textBaseline = 'top';
-    const lines = []; let cur = '';
-    for (const ch of String(text).replace(/\s+/g, ' ').trim()) { if (g.measureText(cur + ch).width > 110) { lines.push(cur); cur = ch.trim(); if (lines.length >= 8) break; } else cur += ch; }
-    if (lines.length < 8 && cur) lines.push(cur); else if (lines.length >= 8) lines[7] = lines[7].slice(0, -1) + '…';
-    lines.forEach((l, i) => g.fillText(l, 9, 12 + i * 19));
-    const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
-    const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
-    const f = new THREE.Mesh(txtGeo, m); f.position.z = .009; const b = new THREE.Mesh(txtGeo, m); b.position.z = -.009; b.rotation.y = Math.PI;
-    card.add(f, b); textQ.push({ card, f, b, tex, m });
-    if (textQ.length > 160) { const o = textQ.shift(); o.card.remove(o.f, o.b); o.tex.dispose(); o.m.dispose(); }
-  }
-  const strGeo = new THREE.CylinderGeometry(.005, .005, 1, 4).translate(0, -.5, 0);
-  const strM = basic('#d98a8a');
-  const letters = new Map(), used = new Map();
+  const _m = new THREE.Matrix4(), _s = new THREE.Vector3(), _off = new THREE.Vector3(0, 0, .004);
+  const hideSlot = i => { _m.makeScale(0, 0, 0); leafMesh.setMatrixAt(i, _m); ribMesh.setMatrixAt(i, _m); };
+  for (let i = 0; i < slotPos.length; i++) hideSlot(i);
+  const showSlot = (i, col) => {
+    const sc = slotScale[i]; _s.set(sc, sc, sc); _m.compose(slotPos[i], slotQuat[i], _s); leafMesh.setMatrixAt(i, _m); leafMesh.setColorAt(i, new THREE.Color(col));
+    const p2 = slotPos[i].clone().add(_off.clone().applyQuaternion(slotQuat[i])); _m.compose(p2, slotQuat[i], _s); ribMesh.setMatrixAt(i, _m);
+    leafMesh.instanceMatrix.needsUpdate = ribMesh.instanceMatrix.needsUpdate = true; leafMesh.instanceColor.needsUpdate = true;
+  };
+  const letters = new Map(), slotIds = new Array(slotPos.length).fill(null);
   const reactions = new Map();
-  function hangFor(id) {
-    let i = Math.floor(hash(id) * hangPts.length), tries = 0;
-    while (used.has(i) && tries < hangPts.length) { i = (i + 7) % hangPts.length; tries++; }
-    const p = hangPts[i].clone(); if (tries >= hangPts.length) p.add(new THREE.Vector3(rand(-.2, .2), 0, rand(-.2, .2)));
-    used.set(i, id); return { p, i };
+  const onTree = () => { let n = 0; letters.forEach(L => { if (L.slot >= 0) n++; }); return n; };
+  function freeSlot(L) { if (L.slot >= 0) { hideSlot(L.slot); leafMesh.instanceMatrix.needsUpdate = ribMesh.instanceMatrix.needsUpdate = true; slotIds[L.slot] = null; L.slot = -1; } }
+  function pickSlot(id) {
+    let i = Math.floor(hash(id + 'leaf') * slotPos.length), tries = 0;
+    while (slotIds[i] && tries < slotPos.length) { i = (i + 13) % slotPos.length; tries++; }
+    return slotIds[i] ? -1 : i;
   }
+  const leafWorld = id => { const L = letters.get(id); return L && L.slot >= 0 ? crown.localToWorld(slotPos[L.slot].clone()) : crown.localToWorld(new THREE.Vector3(0, 3.4, 0)); };
   function addLetterNote(doc, animate) {
     if (letters.has(doc.id)) return;
-    const piv = new THREE.Group(); piv.scale.setScalar(.6);
-    const h = hangFor(doc.id), target = h.p, len = .22 + hashN(doc.id, 3) * .3;
-    const str = mesh(strGeo, strM, [0, 0, 0], { cast: false }); str.scale.y = len; piv.add(str);
-    const col = GB.leafCols[clamp(doc.col | 0, 0, 4)], sc = .85 + hashN(doc.id, 4) * .35;
-    const card = mesh(cardGeo, clay(col, { roughness: .95 }), [0, -len - .15 * sc, 0], { rot: [0, hash(doc.id + 'r') * 6.28, (hashN(doc.id, 5) - .5) * .3], scale: sc });
-    card.add(mesh(knotGeo, strM, [0, .19, 0], { cast: false }));
-    card.userData.letterId = doc.id; piv.add(card);
-    noteText(card, clean(doc.text, 1000));
-    notesGroup.add(piv);
-    const L = { doc, piv, leaf: card, ph: hash(doc.id) * 6, slot: h.i };
-    letters.set(doc.id, L);
+    const L = { doc, slot: -1 }; letters.set(doc.id, L); DocCache.set(doc.id, doc);
+    // 나무가 꽉 차면 가장 오래된 잎이 떨어지고 새 잎이 돋음
+    if (onTree() >= slotPos.length) { let old = null; letters.forEach(o => { if (o.slot >= 0 && !o.doc.seed && (!old || (o.doc.ts || 0) < (old.doc.ts || 0))) old = o; }); if (!old) letters.forEach(o => { if (!old && o.slot >= 0) old = o; }); if (old) { if ((old.doc.ts || 0) > (doc.ts || 0) && !animate) return; freeSlot(old); } }
+    const i = pickSlot(doc.id); if (i < 0) return;
+    L.slot = i; slotIds[i] = doc.id;
+    const col = GB.leafCols[clamp(doc.col | 0, 0, 4)];
     if (animate) {
-      const from = crown.worldToLocal((animate === 'me' ? player.position.clone() : new THREE.Vector3(rand(-6, 6), 0, 8)).add(new THREE.Vector3(0, 1.8, 0)));
-      piv.position.copy(from);
-      const mid = from.clone().lerp(target, .5); mid.y += 1.6;
-      tween(1.5, k => { const e = easeOut(k); const a = from.clone().lerp(mid, e), b = mid.clone().lerp(target, e); piv.position.copy(a.lerp(b, e)); piv.rotation.y = (1 - e) * 6; }, () => { piv.position.copy(target); sparkle(crown.localToWorld(target.clone()).add(new THREE.Vector3(0, -.4, 0)), '#fff2c8'); });
-    } else piv.position.copy(target);
-    updateGrowth();
+      const fly = mesh(leafGeo, new THREE.MeshStandardMaterial({ color: col, side: THREE.DoubleSide }), [0, 0, 0], { scale: 3 }); G.add(fly);
+      const from = (animate === 'me' ? player.position.clone() : new THREE.Vector3(GB.tree[0] + rand(-6, 6), 0, GB.tree[1] + 8)).add(new THREE.Vector3(0, 1.8, 0)), to = crown.localToWorld(slotPos[i].clone()), mid = from.clone().lerp(to, .5); mid.y += 2.5;
+      tween(1.6, k => { const e = easeOut(k); const a = from.clone().lerp(mid, e), b = mid.clone().lerp(to, e); fly.position.copy(a.lerp(b, e)); fly.rotation.set(k * 6, k * 9, 0); }, () => { G.remove(fly); if (L.slot === i) showSlot(i, col); sparkle(to, '#fff2c8'); });
+    } else showSlot(i, col);
   }
+  function removeLetter(id) { const L = letters.get(id); if (!L) return; freeSlot(L); letters.delete(id); }
+  GB.removeLetter = removeLetter; GB.leafWorld = leafWorld; GB.leafMesh = leafMesh;
   function updateGrowth() {
-    const n = letters.size;
-    const f = .9 + .18 * Math.min(1, n / 45);
-    foliage.scale.setScalar(f); foliage.position.y = (1 - f) * 3;
-    const show = Math.min(blossomPts.length, Math.floor(n * .8));
+    const show = Math.min(blossomPts.length, Math.floor(onTree() * .8));
     for (let i = 0; i < blossomPts.length; i++) { const want = i < show ? 1 : .001; if (blossomShown[i] !== want) { blossomShown[i] = want; const p = blossomPts[i]; setInst(blossomM, i, p[0], p[1], p[2], want); } }
     blossomM.instanceMatrix.needsUpdate = true;
   }
   const seedL = new Map(); CONFIG.seeds.letters.forEach((t, i) => { const d = { id: 'seed-l' + i, text: t, col: i % 5, ts: Date.now() - (i + 2) * 86400000 * 1.3, n: '지난 방문자', seed: 1, pk: CONFIG.seeds.pk['seed-l' + i] }; seedL.set(d.id, d); addLetterNote(d, false); });
-  Net.watchDel(GB.LETTERS, seedL, id => { const L = letters.get(id); if (L) { notesGroup.remove(L.piv); letters.delete(id); used.delete(L.slot); updateGrowth(); } });
-  S.subs.push(Net.listen(GB.LETTERS, { limit: 5000 }, {
+  Net.watchDel(GB.LETTERS, seedL, id => removeLetter(id));
+  S.subs.push(Net.listen(GB.LETTERS, { limit: LEAFCAP }, {
     added(doc, initial) {
       doc.text = clean(doc.text, 2000); if (!doc.text) return;
       const mine = Net.isMine(doc);
       addLetterNote(doc, initial ? false : (mine ? 'me' : 'peer'));
+      if (!initial) updateGrowth();
       if (!initial && !mine) feed(`✉️ ${clean(doc.n, 14) || '누군가'}님이 소원나무에 쪽지를 걸었어요`);
     },
-    removed(id) { const L = letters.get(id); if (L) { notesGroup.remove(L.piv); letters.delete(id); used.delete(L.slot); updateGrowth(); } }
+    ready() { updateGrowth(); },
+    removed(id) { removeLetter(id); }
   }));
-  S.subs.push(Net.listen(GB.REACT, { limit: 10000 }, {
+  setTimeout(updateGrowth, 2500);
+  S.subs.push(Net.listen(GB.REACT, { limit: 20000 }, {
     added(doc, initial) {
       const r = reactions.get(doc.l) || { h: 0, f: 0 }; if (doc.k === 'f') r.f++; else r.h++; reactions.set(doc.l, r);
-      if (!initial) { const L = letters.get(doc.l); if (L) sparkle(L.leaf.getWorldPosition(new THREE.Vector3()), doc.k === 'f' ? '#ffd1e0' : '#ff8fa3'); if (!Net.isMine(doc)) feed(`${doc.k === 'f' ? '🌼' : '♡'} 누군가 쪽지에 마음을 남겼어요`); }
+      if (!initial) { if (letters.has(doc.l)) sparkle(leafWorld(doc.l), doc.k === 'f' ? '#ffd1e0' : '#ff8fa3'); if (!Net.isMine(doc)) feed(`${doc.k === 'f' ? '🌼' : '♡'} 누군가 쪽지에 마음을 남겼어요`); }
       if (GB.readingId === doc.l) renderReadCounts();
     }
   }));
   let wind = 0;
   S.updates.push((dt, t) => {
     wind = Math.sin(t * .55) * .5 + Math.sin(t * 1.7 + 1) * .2 + Math.max(0, Math.sin(t * .23)) * .4;
-    letters.forEach(L => { L.piv.rotation.z = Math.sin(t * 1.4 + L.ph) * .12 + wind * .2; L.piv.rotation.x = Math.cos(t * 1.1 + L.ph) * .08 + wind * .07; L.leaf.rotation.y += dt * .25 * Math.sin(L.ph + t * .3); });
-    foliage.rotation.z = wind * .012;
+    foliage.rotation.z = notesGroup.rotation.z = wind * .012; notesGroup.rotation.x = Math.sin(t * .8) * .004;
   });
   addInter(S, { id: 'tree', pos: [GB.tree[0] + Math.cos(GB.treeGap) * 2.6, GB.tree[1] + Math.sin(GB.treeGap) * 2.6], r: 4.4, label: '소원나무 · 소원 남기기', meshes: [tree], action: () => openLetterModal() });
-  addInter(S, { id: 'notes', pos: [GB.tree[0], GB.tree[1]], r: 99, noProx: true, meshes: [notesGroup], resolve: h => { let o = h.object; while (o && !o.userData.letterId) o = o.parent; const id = o && o.userData.letterId; if (!id) return null; return { pos: GB.tree, r: 99, action: () => readLetter(id) }; } });
+  addInter(S, { id: 'notes', pos: [GB.tree[0], GB.tree[1]], r: 99, noProx: true, meshes: [leafMesh], resolve: h => { const id = h.instanceId != null ? slotIds[h.instanceId] : null; if (!id) return null; return { pos: GB.tree, r: 99, action: () => readLetter(id) }; } });
   GB.letters = letters; GB.reactions = reactions; GB.addLetterNote = addLetterNote;
 
   // ---------- flower beds (M2) — raised wooden planter boxes ----------
@@ -2206,14 +2246,15 @@ function buildGoodbye() {
   // 기본 꽃: 화단마다 여러 종류·색을 듬성듬성 (방문자가 심을 자리를 남겨둠)
   GB.beds.forEach((b, i) => { const [bx, bz, w, d] = b; let sd = 9301 + i * 4973; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
     for (let q = 0; q < 5; q++) { const k = Math.floor(r() * 5), c = Math.floor(r() * 7), cx = bx - w / 2 + .45 + r() * (w - .9), cz = bz - d / 2 + .45 + r() * (d - .9); FL.add(cx, cz, k, c, -99); if (r() < .5) FL.add(clamp(cx + .34, bx - w / 2 + .3, bx + w / 2 - .3), clamp(cz + .2, bz - d / 2 + .3, bz + d / 2 - .3), k, c, -99); } });
-  S.subs.push(Net.listen(GB.FLOWERS, { limit: 1000 }, {
+  S.subs.push(Net.listen(GB.FLOWERS, { limit: 2000, ttl: TTL12 }, {
     added(doc, initial) {
       const b = GB.beds[doc.b | 0]; if (!b) return;
       const x = +doc.x, z = +doc.z; if (!GB.inBed(doc.b | 0, x, z)) return;
       const k = clamp(doc.k | 0, 0, 4), c = clamp(doc.col | 0, 0, 6);
-      FL.add(x, z, k, c, initial ? -99 : clock.elapsedTime);
+      FL.add(x, z, k, c, initial ? -99 : clock.elapsedTime, doc.id);
       if (!initial) { sparkle(new THREE.Vector3(x, GB.bedTop + .8, z), GB.flowerCols[c]); if (!Net.isMine(doc)) { feed(`🌸 ${clean(doc.n, 14) || '누군가'}님이 ${GB.colNames[c]} ${GB.flowerKinds[k].name}을(를) 심었어요`); Sound.sfx('bloom'); } }
-    }
+    },
+    removed(id) { FL.remove(id); }
   }));
 
   // ---------- wishing fountain (M3) ----------
@@ -2235,8 +2276,11 @@ function buildGoodbye() {
   // 동전은 연못이 아니라 가운데 분수 수반 안으로
   const mix = s => { let h = Math.floor(hash(s) * 4294967296) | 0; h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
   const coinSpot = id => { const a = mix(id + 'a') * 6.28, r = .45 + Math.sqrt(mix(id + 'r')) * .78; return [px + Math.cos(a) * r, pz + Math.sin(a) * r]; };
-  function placeCoin(id) { if (coinIds.has(id) || coinsM.count >= CC) return; coinIds.add(id); const [x, z] = coinSpot(id); setInst(coinsM, coinsM.count, x, .64, z, 1.4, rand(-.2, .2), rand(0, 6), rand(-.2, .2)); coinsM.count++; coinsM.instanceMatrix.needsUpdate = true; }
-  for (let i = 0; i < 30; i++) placeCoin('seed-c' + i);
+  const coinList = [];
+  const setCoin = (i, id) => { const [x, z] = coinSpot(id); setInst(coinsM, i, x, .64, z, 1.4, (mix(id + 'x') - .5) * .4, mix(id + 'y') * 6, (mix(id + 'z') - .5) * .4); };
+  function placeCoin(id) { if (coinIds.has(id) || coinsM.count >= CC) return; coinIds.add(id); coinList.push(id); setCoin(coinsM.count, id); coinsM.count++; coinsM.instanceMatrix.needsUpdate = true; }
+  function removeCoin(id) { if (!coinIds.has(id)) return; coinIds.delete(id); coinList.splice(coinList.indexOf(id), 1); coinList.forEach((c2, i) => setCoin(i, c2)); coinsM.count = coinList.length; coinsM.instanceMatrix.needsUpdate = true; }
+  for (let i = 0; i < 5; i++) placeCoin('seed-c' + i);
   const ringM = new THREE.RingGeometry(.1, .16, 24);
   function splash(x, z) {
     const r = new THREE.Mesh(ringM, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .9, depthWrite: false })); r.rotation.x = -Math.PI / 2; r.position.set(x, .17, z); G.add(r);
@@ -2260,14 +2304,15 @@ function buildGoodbye() {
     });
     jetM.instanceMatrix.needsUpdate = true;
   });
-  S.subs.push(Net.listen(GB.COINS, { limit: 1000 }, {
+  S.subs.push(Net.listen(GB.COINS, { limit: 1500, ttl: TTL12 }, {
     added(doc, initial) {
       if (initial) { placeCoin(doc.id); return; }
       if (Net.isMine(doc)) return;
       let from = null; Peers.map.forEach(P => { if (P.ps && P.ps.n === doc.n) from = P.obj.position.clone(); });
       throwCoin(doc.id, (from || new THREE.Vector3(px - prx - 2, 0, pz + rand(-1.5, 1.5))).setY(1.6), false);
       feed(GB.wishes.includes(doc.w) ? `🪙 ${clean(doc.n, 14) || '누군가'}님이 '${doc.w}'을(를) 빌며 동전을 던졌어요` : `🪙 ${clean(doc.n, 14) || '누군가'}님이 분수에 동전을 던졌어요`);
-    }
+    },
+    removed(id) { removeCoin(id); }
   }));
   const fl3 = labelSprite('03', '소원의 분수', 'goodbye', .85); fl3.position.set(px, 4.4, pz); G.add(fl3);
   addInter(S, { id: 'fountain', pos: [px, pz], r: prx + 2.4, label: '소원의 분수 · 동전 던지기', meshes: [FC, water], action: () => openCoinModal() });
@@ -2277,7 +2322,7 @@ function buildGoodbye() {
     openModal(`<div class="kicker">소원의 분수</div><h3>어떤 소원을 빌까요?</h3>
       <p class="desc">소원 하나를 고르고 동전을 던져요.</p>
       <div class="chips">${GB.wishes.map(w => `<button class="chip" data-w="${w}">${w}</button>`).join('')}</div>
-      <div class="note">지금까지 ${coinsM.count.toLocaleString()}개의 동전이 이 분수에 던져졌어요.</div>
+      <div class="note">최근 12시간 동안 ${coinsM.count.toLocaleString()}개의 동전이 던져졌어요. 동전은 12시간 뒤 물속으로 사라져요.</div>
       <div class="btns"><button class="btn ghost" data-a="no">닫기</button><button class="btn" data-a="go" disabled>🪙 동전 던지기</button></div>`, c => {
       const go = c.querySelector('[data-a=go]');
       c.querySelectorAll('.chip').forEach(b => b.onclick = () => { c.querySelectorAll('.chip').forEach(x => x.classList.remove('on')); b.classList.add('on'); pickW = b.dataset.w; go.disabled = false; });
@@ -2420,10 +2465,10 @@ function makeFlowerSystem() {
   const list = [], counts = [0, 0, 0, 0, 0];
   const H = [.55, .5, .5, .5, .95];
   const FS = .8; // 꽃 크기 0.8배
-  function add(x, z, k, c, born) {
+  function add(x, z, k, c, born, id) {
     if (list.length >= CAP) return;
     const h = (H[k] + hash(x + ',' + z) * .15) * FS;
-    const f = { x, z, k, c, born, h, i: list.length, hi: counts[k]++, ry: hash(z + ':' + x) * 6.28, done: false };
+    const f = { id, x, z, k, c, born, h, i: list.length, hi: counts[k]++, ry: hash(z + ':' + x) * 6.28, done: false };
     list.push(f);
     stem.count = leaf.count = list.length;
     headM[k].count = counts[k]; if (centerM[k]) centerM[k].count = counts[k];
@@ -2441,7 +2486,13 @@ function makeFlowerSystem() {
     if (centerM[f.k]) centerM[f.k].instanceMatrix.needsUpdate = true;
   }
   function update(t) { list.forEach(f => { if (f.done || f.born < 0) return; const a = (t - f.born) / 1.2; place(f, a * 1.2); if (a >= 1) f.done = true; }); }
-  return { group, add, update, list };
+  function remove(id) {
+    if (!list.some(f => f.id === id)) return;
+    const keep = list.filter(f => f.id !== id); list.length = 0; counts.fill(0);
+    stem.count = leaf.count = 0; headM.forEach(m => m.count = 0); centerM.forEach(m => m && (m.count = 0));
+    keep.forEach(f => add(f.x, f.z, f.k, f.c, f.done || f.born < 0 ? -99 : f.born, f.id));
+  }
+  return { group, add, remove, update, list };
 }
 // a little burst of light
 function sparkle(pos, color) {
@@ -2465,7 +2516,7 @@ function openLetterModal() {
     const upd = () => { go.disabled = !ta.value.trim() || !pinOk(pe.value); };
     const pe = bindPin(c, '#lpin', upd); ta.addEventListener('input', upd);
     c.querySelectorAll('.sw').forEach(b => b.onclick = () => { c.querySelectorAll('.sw').forEach(x => x.classList.remove('on')); b.classList.add('on'); col = +b.dataset.c; });
-    c.querySelector('[data-a=read]').onclick = () => openLetterList();
+    c.querySelector('[data-a=read]').onclick = () => openLetterList(true);
     go.onclick = () => {
       const text = clean(ta.value, 2000); if (!text || !pinOk(pe.value)) return;
       closeModal(); faceTowards(GB.tree[0], GB.tree[1]); Sound.sfx('swish');
@@ -2475,18 +2526,19 @@ function openLetterModal() {
     setTimeout(() => ta.focus(), 50);
   });
 }
-function openLetterList() {
+function openLetterList(fresh) {
+  if (fresh && ListState.letters) ListState.letters.list = null;
   const arr = [...GB.letters.values()].map(L => L.doc);
-  openModal(`<div class="kicker">소원나무에 걸린 편지</div><h3>${arr.length}통의 마음</h3><div class="browse"></div>
+  openModal(`<div class="kicker">소원나무에 걸린 편지</div><h3>마음이 담긴 잎들</h3><div class="browse"></div>
     <div class="btns"><button class="btn ghost" data-a="back">편지 쓰기</button><button class="btn" data-a="close">닫기</button></div>`, c => {
-    browseList(c.querySelector('.browse'), 'letters', arr, { text: d => clean(d.text, 2000), color: d => GB.leafCols[clamp(d.col | 0, 0, 4)], score: d => { const r = GB.reactions.get(d.id); return r ? r.h + r.f : 0; }, open: readLetter });
+    browseList(c.querySelector('.browse'), 'letters', arr, { col: GB.LETTERS, field: 'text', text: d => clean(d.text, 2000), color: d => GB.leafCols[clamp(d.col | 0, 0, 4)], score: d => { const r = GB.reactions.get(d.id); return r ? r.h + r.f : 0; }, scoreMap: () => { const m = new Map(); GB.reactions.forEach((r, k) => m.set(k, r.h + r.f)); return m; }, open: readLetter });
     c.querySelector('[data-a=back]').onclick = () => openLetterModal();
     c.querySelector('[data-a=close]').onclick = closeModal;
   });
 }
 function readLetter(id) {
-  const L = GB.letters && GB.letters.get(id); if (!L) return;
-  const d = L.doc; GB.readingId = id; Sound.sfx('paper');
+  const L = GB.letters && GB.letters.get(id), d = L ? L.doc : DocCache.get(id); if (!d) return;
+  GB.readingId = id; Sound.sfx('paper');
   const reacted = new Set(LS.get('reacted', []));
   openModal(`<div class="kicker">소원나무의 편지</div>
     <div class="reading" style="border-left:6px solid ${GB.leafCols[clamp(d.col | 0, 0, 4)]}">${esc(clean(d.text, 2000))}</div>
@@ -2499,13 +2551,13 @@ function readLetter(id) {
     c.querySelectorAll('.react button').forEach(b => b.onclick = () => {
       const k = b.dataset.k; if (reacted.has(id + k)) return;
       reacted.add(id + k); LS.set('reacted', [...reacted].slice(-500)); b.classList.add('on');
-      if (d.seed) { const r = GB.reactions.get(id) || { h: 0, f: 0 }; r[k]++; GB.reactions.set(id, r); renderReadCounts(); sparkle(L.leaf.getWorldPosition(new THREE.Vector3()), '#ff8fa3'); }
+      if (d.seed) { const r = GB.reactions.get(id) || { h: 0, f: 0 }; r[k]++; GB.reactions.set(id, r); renderReadCounts(); sparkle(GB.leafWorld(id), '#ff8fa3'); }
       else Net.add(GB.REACT, { l: id, k });
       Sound.sfx('bloom');
     });
     c.querySelector('[data-a=list]').onclick = openLetterList;
     c.querySelector('[data-a=close]').onclick = () => { GB.readingId = null; closeModal(); };
-    const rp = c.querySelector('[data-a=report]'); if (rp) rp.onclick = () => { Net.report('letter', id); const L2 = GB.letters.get(id); if (L2) { L2.piv.parent.remove(L2.piv); GB.letters.delete(id); } closeModal(); toast('신고가 접수되었어요. 내 화면에서 숨겼어요'); };
+    const rp = c.querySelector('[data-a=report]'); if (rp) rp.onclick = () => { Net.report('letter', id); GB.removeLetter && GB.removeLetter(id); DocCache.delete(id); if (ListState.letters && ListState.letters.list) ListState.letters.list = ListState.letters.list.filter(x => x.id !== id); closeModal(); toast('신고가 접수되었어요. 내 화면에서 숨겼어요'); };
     const dl = c.querySelector('[data-a=del]'); if (dl) dl.onclick = () => { Net.remove(GB.LETTERS, id); closeModal(); toast('삭제했어요'); };
   });
 }
@@ -2560,11 +2612,11 @@ function showWishMsg() {
    SPACE 02-B · DELETE ROOM
    ===================================================================== */
 const DL = {
-  BURNS: 'del/v1/burns', NOTES: 'del/v1/notes', get DARTS() { return dayCol('del/v1/darts'); }, get STROKES() { return dayCol('del/v1/strokes'); },
+  BURNS: 'del/v1/burns', NOTES: 'del/v1/notes', get DARTS() { return dayCol('del/v1/darts'); }, STROKES: 'del/v2/strokes',
   REACT: 'del/v1/reactions', noteCols: ['#1a1416', '#7a1c22', '#2b3a67', '#2f5d3a', '#5a2a6b', '#c9a227'],
   pit: [-12.2, -11.8], pitScale: 2.05,
   board: { R: 1.6, y: 3.6, wallZ: -19.75, list: [[8.9, -19.35], [12.9, -19.35], [16.9, -19.35]], throwD: 6.4, lb: 12.9 },
-  wall: { w: 36.5, h: 14.8, y: 7.75, x: 20.7, zc: 1.2, cw: 2880, ch: 1168 },
+  wall: { w: 47.6, h: 14.8, y: 7.75, x: 20.7, zc: 6.75, cw: 3760, ch: 1168 },
   ink: ['#ff3d5f', '#ffd23f', '#3df5ff', '#b56bff', '#7dff6b', '#ff8a3d', '#ffffff', '#ff6ab0', '#111111'],
   stamps: ['💔', '☠'],
   rings: [[.1, 50], [.2, 30], [.32, 25], [.44, 20], [.56, 15], [.68, 10], [.8, 5], [.93, 2]]
@@ -2863,7 +2915,7 @@ function buildDesks(S) {
 
 /* ---------- M2: death note bookcase ---------- */
 function buildBookcase(S) {
-  const X = -20.25, z0 = -2.6, z1 = 30.6, W = z1 - z0, shelves = 9, perShelf = 72;
+  const X = -20.25, z0 = -2.6, z1 = 30.6, W = z1 - z0, shelves = 9, perShelf = 112;
   const bc = new THREE.Group(); G.add(bc);
   const woodM = clay('#3a1f22'), trimM = clay('#5a2e30');
   bc.add(mesh(roundedBox(.3, 11, W + .6, .1, 3), woodM, [X - .5, 5.5, (z0 + z1) / 2]));
@@ -2912,7 +2964,7 @@ function buildBookcase(S) {
   }
   const seedN = new Map(); CONFIG.seeds.notes.forEach((b, i) => { const d = { id: 'seed-n' + i, t: '', b, col: i % 6, ts: Date.now() - (12 - i) * 86400000, seed: 1, n: '지난 방문자', pk: CONFIG.seeds.pk['seed-n' + i] }; seedN.set(d.id, d); addNote(d, false); });
   Net.watchDel(DL.NOTES, seedN, id => { const i = notes.findIndex(d => d.id === id); if (i >= 0) { notes.splice(i, 1); byId.delete(id); layout(); } });
-  S.subs.push(Net.listen(DL.NOTES, { limit: 5000 }, {
+  S.subs.push(Net.listen(DL.NOTES, { limit: CAP }, {
     added(doc, initial) {
       doc.t = ''; doc.b = clean(doc.b, 2000); if (!doc.b) return;
       const mine = Net.isMine(doc);
@@ -2923,14 +2975,15 @@ function buildBookcase(S) {
   }));
   DL.notes = notes; DL.noteById = byId;
   const nreact = new Map(); DL.reactions = nreact;
-  S.subs.push(Net.listen(DL.REACT, { limit: 10000 }, {
+  S.subs.push(Net.listen(DL.REACT, { limit: 20000 }, {
     added(doc) { const r = nreact.get(doc.l) || { h: 0, f: 0 }; if (doc.k === 'f') r.f++; else r.h++; nreact.set(doc.l, r); if (DL.readingId === doc.l) renderNoteCounts(); }
   }));
   boxCol(S, X, (z0 + z1) / 2, 1.4, W + .8);
   
   addInter(S, { id: 'book', pos: [X + 2.2, (z0 + z1) / 2], r: 99, noProx: true, meshes: [books], resolve: h => { const s = slots[h.instanceId]; if (!s || !s.doc) return null; return { pos: [X + 2.2, s.z], r: 99, action: () => readNote(s.doc) }; } });
 }
-function openNoteModal(tab) {
+function openNoteModal(tab, fresh) {
+  if (fresh && ListState.notes) ListState.notes.list = null;
   Sound.sfx('soft');
   let col = 1;
   const tabs = `<div class="tabs"><button data-t="write" class="${tab === 'write' ? 'on' : ''}">쓰기</button><button data-t="shelf" class="${tab === 'shelf' ? 'on' : ''}">책장 둘러보기</button></div>`;
@@ -2941,9 +2994,9 @@ function openNoteModal(tab) {
     <textarea class="notebody" id="nbody" maxlength="2000" placeholder="적고 싶은 내용"></textarea><div class="count" id="ncount"></div>${pinField('npin')}<p class="notice">타인에 대한 비방이나 욕설 등 부적절한 내용은 삭제될 수 있습니다.</p>
     <div class="btns"><button class="btn ghost" data-a="no">닫기</button><button class="btn" data-a="go" disabled>기록하고 꽂기</button></div>`;
   else if (tab === 'shelf') body = '<div class="browse"></div>';
-  openModal(`<div class="kicker">데스노트</div><h3>${tab === 'write' ? '하고 싶은 말 기록하기' : `책장의 기록 ${DL.notes.length}권`}</h3>${tabs}${body}`, c => {
-    c.querySelectorAll('.tabs button').forEach(b => b.onclick = () => openNoteModal(b.dataset.t));
-    if (tab === 'shelf') browseList(c.querySelector('.browse'), 'notes', DL.notes.slice(), { text: d => clean(d.b, 2000), color: d => DL.noteCols[clamp(d.col | 0, 0, 5)], score: d => { const r = DL.reactions.get(d.id); return r ? r.h + r.f : 0; }, open: readNote });
+  openModal(`<div class="kicker">데스노트</div><h3>${tab === 'write' ? '하고 싶은 말 기록하기' : '책장의 기록'}</h3>${tabs}${body}`, c => {
+    c.querySelectorAll('.tabs button').forEach(b => b.onclick = () => openNoteModal(b.dataset.t, true));
+    if (tab === 'shelf') browseList(c.querySelector('.browse'), 'notes', DL.notes.slice(), { col: DL.NOTES, field: 'b', scoreMap: () => { const m = new Map(); DL.reactions.forEach((r, k) => m.set(k, r.h + r.f)); return m; }, text: d => clean(d.b, 2000), color: d => DL.noteCols[clamp(d.col | 0, 0, 5)], score: d => { const r = DL.reactions.get(d.id); return r ? r.h + r.f : 0; }, open: readNote });
     if (tab !== 'write') return;
     const tb = c.querySelector('#nbody'), go = c.querySelector('[data-a=go]');
     bindCounter(c, '#nbody', '#ncount', 2000);
@@ -2963,7 +3016,7 @@ function openNoteModal(tab) {
 }
 function renderNoteCounts() { const id = DL.readingId; if (!id || !DL.reactions) return; const r = DL.reactions.get(id) || { h: 0, f: 0 }; const a = $('#nh'), b = $('#nf'); if (a) a.textContent = r.h; if (b) b.textContent = r.f; }
 function readNote(id) {
-  const d = DL.noteById && DL.noteById.get(id); if (!d) return; Sound.sfx('paper');
+  const d = (DL.noteById && DL.noteById.get(id)) || DocCache.get(id); if (!d) return; Sound.sfx('paper');
   const reacted = new Set(LS.get('nreacted', []));
   openModal(`<div class="kicker">DEATH NOTE · ${d.seed ? '지난 방문자' : esc(clean(d.n, 14) || '익명')}</div>
     <div class="reading" style="border-top:8px solid ${DL.noteCols[clamp(d.col | 0, 0, 5)]}">${esc(clean(d.b, 2000))}</div>
@@ -3187,7 +3240,7 @@ function buildGraffiti(S) {
   function redrawAll() { pg.clearRect(0, 0, CW, CH); strokes.forEach(st => drawSeg(st, 0)); }
   const okStroke = d => { const c = DL.ink.includes(d.c) ? d.c : '#ffffff'; const p = (Array.isArray(d.p) ? d.p : []).slice(0, 800).map((v, i) => clamp(+v || 0, 0, i % 2 ? CH : CW)); return { id: d.id, t: ['p', 'e', 's'].includes(d.t) ? d.t : 'p', c, w: clamp(+d.w || 10, 3, 40), p, s: DL.stamps.includes(d.s) ? d.s : '♥', ts: d.ts || 0, mine: Net.isMine(d), n: d.n }; };
   let lastFeed = {};
-  S.subs.push(Net.listen(DL.STROKES, { limit: 1000 }, {
+  S.subs.push(Net.listen(DL.STROKES, { limit: 3000, ttl: TTL12 }, {
     added(doc, initial) {
       if (sids.has(doc.id)) return; sids.add(doc.id);
       const st = okStroke(doc); strokes.push(st);
@@ -4015,9 +4068,9 @@ $('#charBtn').addEventListener('click', e => {
   e.stopPropagation(); if (!introDone || state.transitioning || state.ui) return;
   Sound.sfx('soft'); openCustom(false);
 });
-// 자정(한국 시간)이 지나면 낙서장·다트·꽃밭을 새로 불러옴
+// 자정(한국 시간)이 지나면 다트 순위를 새로 불러옴
 { let lastDay = kstDay(); setInterval(() => { const d = kstDay(); if (d === lastDay) return; lastDay = d;
-  if ((state.space === 'goodbye' || state.space === 'delete') && !state.transitioning) { toast('자정이 지나 꽃밭·다트·낙서장이 새로 시작돼요', 3200); setTimeout(() => { if (!state.mode && !state.ui) goTo(state.space); }, 1800); } }, 20000); }
+  if (state.space === 'delete' && !state.transitioning) { toast('자정이 지나 다트 순위가 새로 시작돼요', 3200); setTimeout(() => { if (!state.mode && !state.ui) goTo(state.space); }, 1800); } }, 20000); }
 /* 4자리 비밀번호: 작성 칸 + 삭제 확인 창 */
 const pinField = id => `<div class="pinrow"><label for="${id}">삭제용 비밀번호</label><input id="${id}" class="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password" placeholder="0000"><span>나중에 지울 때 필요해요</span></div>`;
 const pinOk = v => /^\d{4}$/.test(v);
@@ -4044,25 +4097,67 @@ function askDeletePin(path, doc, after) {
 }
 /* 기록 목록: 검색 · 정렬(공감순/최신순/오래된순) · 읽고 돌아와도 보던 위치 유지 */
 const ListState = {};
+/* o: { col, field, text(d), color(d), score(d), scoreMap()→Map(id→점수), open(id) }  items: 이 기기에 이미 있는 글(기본 메시지 포함) */
 function browseList(host, key, items, o) {
-  const st = ListState[key] = ListState[key] || { q: '', sort: 'new', scroll: 0 };
+  const st = ListState[key] = ListState[key] || { q: '', sort: 'new', scroll: 0, list: null, done: false, total: null, busy: false };
   host.innerHTML = `<div class="browsebar"><input type="search" class="bq" placeholder="검색어 입력" value="${esc(st.q)}"><select class="bs"><option value="new">최신순</option><option value="old">오래된순</option><option value="like">공감순</option></select></div><div class="bcount"></div><div class="list blist"></div>`;
   const q = host.querySelector('.bq'), s = host.querySelector('.bs'), L = host.querySelector('.blist'), cnt = host.querySelector('.bcount'); s.value = st.sort;
-  const render = keep => {
-    const kw = st.q.trim().toLowerCase();
-    let arr = items.filter(d => !kw || o.text(d).toLowerCase().includes(kw));
+  const server = SB.ok && o.col; const gen = st.gen = (st.gen || 0) + 1; st.busy = false;
+  const kwOf = () => st.q.trim().toLowerCase();
+  const seedsFor = () => items.filter(d => d.seed && (!kwOf() || o.text(d).toLowerCase().includes(kwOf())));
+  const sortArr = arr => {
     if (st.sort === 'new') arr.sort((a, b) => (b.ts || 0) - (a.ts || 0));
     else if (st.sort === 'old') arr.sort((a, b) => (a.ts || 0) - (b.ts || 0));
     else arr.sort((a, b) => (o.score(b) - o.score(a)) || ((b.ts || 0) - (a.ts || 0)));
-    cnt.textContent = kw ? `'${st.q.trim()}' 검색 결과 ${arr.length}개` : `전체 ${arr.length}개`;
-    L.innerHTML = arr.map(d => `<button data-id="${esc(d.id)}"><i style="background:${o.color(d)}"></i><span class="t">${esc(o.text(d).replace(/\s+/g, ' ').trim())}</span><small>${o.score(d) ? '♡' + o.score(d) + ' · ' : ''}${ago(d.ts)}</small></button>`).join('') || `<div class="empty">${kw ? '검색 결과가 없어요' : '아직 기록이 없어요'}</div>`;
-    L.querySelectorAll('button[data-id]').forEach(b => b.onclick = () => { st.scroll = L.scrollTop; o.open(b.dataset.id); });
-    L.scrollTop = keep ? st.scroll : 0;
+    return arr;
   };
-  let tmr; q.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(() => { st.q = q.value; render(false); }, 150); });
-  s.addEventListener('change', () => { st.sort = s.value; render(false); });
-  L.addEventListener('scroll', () => { st.scroll = L.scrollTop; }, { passive: true });
-  render(true);
+  const row = d => `<button data-id="${esc(d.id)}"><i style="background:${o.color(d)}"></i><span class="t">${esc(o.text(d).replace(/\s+/g, ' ').trim())}</span><small>${o.score(d) ? '♡' + o.score(d) + ' · ' : ''}${ago(d.ts)}</small></button>`;
+  const paint = keep => {
+    const arr = st.list || [];
+    const tot = st.total != null ? st.total : arr.length;
+    cnt.textContent = (kwOf() ? `'${st.q.trim()}' 검색 결과 ` : '전체 ') + `${tot}개` + (st.busy ? ' · 불러오는 중…' : '');
+    L.innerHTML = arr.map(row).join('') + (st.busy ? '' : (arr.length ? '' : `<div class="empty">${kwOf() ? '검색 결과가 없어요' : '아직 기록이 없어요'}</div>`));
+    L.querySelectorAll('button[data-id]').forEach(b => b.onclick = () => { st.scroll = L.scrollTop; o.open(b.dataset.id); });
+    if (keep) L.scrollTop = st.scroll;
+  };
+  const seen = () => new Set((st.list || []).map(d => d.id));
+  async function more(reset) {
+    if (st.busy || (!reset && st.done)) return;
+    if (reset) { st.list = []; st.done = false; st.total = null; st.scroll = 0; st.off = 0; }
+    if (!server) { const kw = kwOf(); st.list = sortArr(items.filter(d => !kw || o.text(d).toLowerCase().includes(kw))); st.total = st.list.length; st.done = true; paint(!reset); return; }
+    st.busy = true; paint(true);
+    const myQ = st.q, mySort = st.sort;
+    const stale = () => gen !== st.gen || myQ !== st.q || mySort !== st.sort;
+    try {
+      if (st.sort === 'like') {
+        // 공감 받은 글을 점수순으로 + 최신 글 일부를 섞어 공감순 정렬
+        const sm = o.scoreMap(), ranked = [...sm.entries()].filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 150).map(e => e[0]);
+        const got = ranked.length ? (await SB.page(o.col, { ids: ranked, q: st.q.trim(), field: o.field })).docs : [];
+        const recent = (await SB.page(o.col, { q: st.q.trim(), field: o.field, sort: 'new', limit: 150 })).docs;
+        const m2 = new Map(); got.concat(recent, seedsFor()).forEach(d => m2.set(d.id, d));
+        if (stale()) { if (gen === st.gen) { st.busy = false; more(true); } return; }
+        st.list = sortArr([...m2.values()]); st.total = st.list.length; st.done = true;
+      } else {
+        // 지워진 글은 건너뛰고, 보여줄 글이 생길 때까지 이어서 불러옴
+        let add = [], end = false, first = !st.off, guard = 0;
+        while (!end && add.length < 20 && guard++ < 8) {
+          const r = await SB.page(o.col, { q: st.q.trim(), field: o.field, sort: st.sort, offset: st.off || 0, limit: 60 });
+          if (stale()) { if (gen === st.gen) { st.busy = false; more(true); } return; }
+          st.off = (st.off || 0) + r.raw; end = r.raw < 60;
+          if (r.count != null) st.total = r.count + seedsFor().length;
+          const sn = seen(); add.forEach(d => sn.add(d.id)); add = add.concat(r.docs.filter(d => !sn.has(d.id)));
+        }
+        if (st.sort === 'old' && first) add = seedsFor().sort((a, b) => (a.ts || 0) - (b.ts || 0)).concat(add);
+        if (st.sort === 'new' && end) add = add.concat(seedsFor().sort((a, b) => (b.ts || 0) - (a.ts || 0)));
+        st.list = (st.list || []).concat(add); st.done = end;
+      }
+    } catch (e) { if (gen !== st.gen) return; const kw = kwOf(); st.list = sortArr(items.filter(d => !kw || o.text(d).toLowerCase().includes(kw))); st.total = st.list.length; st.done = true; }
+    st.busy = false; paint(true);
+  }
+  let tmr; q.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(() => { st.q = q.value; more(true); }, 350); });
+  s.addEventListener('change', () => { st.sort = s.value; more(true); });
+  L.addEventListener('scroll', () => { st.scroll = L.scrollTop; if (L.scrollTop + L.clientHeight > L.scrollHeight - 120) more(false); }, { passive: true });
+  if (st.list && st.list.length) paint(true); else more(true);
 }
 function openCustom(first) {
   if (document.querySelector('#custom:not(.hidden)')) return;
