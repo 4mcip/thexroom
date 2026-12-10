@@ -2547,7 +2547,7 @@ function readLetter(id) {
       else Net.add(GB.REACT, { l: id, k });
       Sound.sfx('bloom');
     });
-    c.querySelector('[data-a=list]').onclick = openLetterList;
+    c.querySelector('[data-a=list]').onclick = () => openLetterList();
     c.querySelector('[data-a=close]').onclick = () => { GB.readingId = null; closeModal(); };
     const rp = c.querySelector('[data-a=report]'); if (rp) rp.onclick = () => { Net.report('letter', id); GB.removeLetter && GB.removeLetter(id); DocCache.delete(id); if (ListState.letters && ListState.letters.list) ListState.letters.list = ListState.letters.list.filter(x => x.id !== id); closeModal(); toast('신고가 접수되었어요. 내 화면에서 숨겼어요'); };
     const dl = c.querySelector('[data-a=del]'); if (dl) dl.onclick = () => { Net.remove(GB.LETTERS, id); closeModal(); toast('삭제했어요'); };
