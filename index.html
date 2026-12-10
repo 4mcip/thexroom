@@ -273,6 +273,7 @@ body.moding #toast{bottom:auto;top:150px}
   #toast{bottom:170px}
   #custom{left:10px;right:10px;width:auto;top:auto;bottom:10px;transform:none;max-height:54vh;padding:16px}
 }
+.memoshapes{display:flex;gap:8px;margin:4px 0 10px}.memoshapes button{width:46px;height:40px;border-radius:12px;border:1.5px solid rgba(0,0,0,.12);background:rgba(255,255,255,.6);font-size:20px;color:#c9637a;cursor:pointer}.memoshapes button.on{border-color:#c9637a;background:#fff0f3;box-shadow:0 0 0 3px rgba(201,99,122,.15)}
 </style>
 </head>
 <body class="theme-xroom">
@@ -1099,7 +1100,7 @@ const Net = {
     if (this.db && this.canWrite) { try { this.db.collection(path).doc(id).delete().catch(() => { }); } catch (e) { } return; }
     if (typeof Lobby !== 'undefined') Lobby.broadcast({ op: 'del', path, id, own: ME.bid });
   },
-  PATHS: ['gb/v1/letters', 'gb/v1/reactions', 'gb/v1/flowers', 'gb/v1/coins', 'del/v1/burns', 'del/v1/notes', 'del/v1/darts', 'del/v1/strokes', 'del/v1/reactions'],
+  PATHS: ['gb/v1/letters', 'gb/v1/reactions', 'gb/v1/flowers', 'gb/v1/coins', 'del/v1/burns', 'del/v1/notes', 'del/v1/darts', 'del/v1/strokes', 'del/v1/reactions', 'gb/v2/flowers', 'gb/v2/coins', 'del/v2/strokes', 'ar/v1/memos'],
   /** 공용 DB가 없을 때 다른 브라우저에서 받은 기록 */
   ingest(msg, initial) {
     if (this.shared || !msg || typeof msg !== 'object' || !this.PATHS.includes(String(msg.path).split('@')[0])) return;
@@ -3332,7 +3333,7 @@ function enterDrawMode() {
 /* =====================================================================
    SPACE 03 · THE ARCHIVE — 예고편 → 포스터·스틸컷 → 마지막 선물 순서의 전시
    ===================================================================== */
-const AR = { total: 9,
+const AR = { MEMOS: 'ar/v1/memos', memoCols: ['#ffe58f', '#ffc2d1', '#bfe3ff', '#c8f0c4', '#e2d1ff'], memoShapes: ['heart', 'star', 'square', 'circle'], total: 9,
   // 선물 조건: 예고편 1편 + 포스터(스틸컷 포함) 1점
   hasTrailer() { return state.viewed.has('trailer'); },
   posters() { return [...state.viewed].filter(v => v !== 'trailer').length; },
@@ -3549,6 +3550,7 @@ function buildArchive() {
   const giftWall = blocker(S, mesh(archedWall(34.5, 9, .6, [{ x: 0, w: 7, h: 7 }]), clay('#efe7dc', { transparent: true }), [PX, 0, GZ], { rot: [0, Math.PI / 2, 0] })); G.add(giftWall);
   boxCol(S, PX, -10.4, .8, 13.8); boxCol(S, PX, 10.4, .8, 13.8);
   [-1, 1].forEach(sd => G.add(mesh(roundedBox(.5, 6.8, .5, .18), goldM, [PX - .4, 3.6, sd * 3.6])));
+  buildMemoBoards(S, PX);
   const guide = textPlane([{ t: '전시를 모두 둘러보셨나요?', size: 40, color: '#6b5a46', weight: 700 }, { t: '마지막 선물이 기다리고 있습니다.', size: 32, color: '#9a8466', weight: 400 }], 6, 1.2, { gap: 1.45 });
   guide.position.set(PX - .4, 7.8, 0); guide.rotation.y = -Math.PI / 2; G.add(guide);
   // rounded back wall of the gift room
@@ -3726,6 +3728,157 @@ function inspectKeepsake(K) {
     exit() { const i = space.updates.indexOf(upd); if (i >= 0) space.updates.splice(i, 1); o.position.y = base.y; o.scale.setScalar(base.s); o.rotation.y = base.r; K.glass.visible = true; Cam.override = null; ModeInput.h = null; setMode(null); }
   };
   ModeInput.h = H; setMode('inspect', html, mb => { mb.querySelector('[data-a=exit]').onclick = () => H.exit(); });
+}
+
+const mmix = s => { let h = Math.floor(hash(s) * 4294967296) | 0; h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+/* ===== 기대평·응원 보드: 선물방 가벽 아치 양옆 칠판에 메모지 붙이기 ===== */
+function memoPath(g, shape, s) {
+  g.beginPath();
+  if (shape === 'heart') { g.moveTo(0, s * .32); g.bezierCurveTo(-s * .62, -s * .08, -s * .5, -s * .62, 0, -s * .3); g.bezierCurveTo(s * .5, -s * .62, s * .62, -s * .08, 0, s * .32 + 0); g.lineTo(0, s * .5); g.moveTo(0, s * .32); }
+  else if (shape === 'star') { for (let i = 0; i < 10; i++) { const r = i % 2 ? s * .27 : s * .56, a = -Math.PI / 2 + i * Math.PI / 5; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r + s * .04); } g.closePath(); }
+  else if (shape === 'circle') g.arc(0, 0, s * .46, 0, Math.PI * 2);
+  else { const h = s * .44; g.moveTo(-h, -h); g.lineTo(h, -h); g.lineTo(h, h * .8); g.lineTo(h * .78, h); g.lineTo(-h, h); g.closePath(); }
+}
+function heartPath(g, s) { // 하트는 곡선 두 개로 깔끔하게
+  g.beginPath(); g.moveTo(0, s * .46);
+  g.bezierCurveTo(-s * .1, s * .36, -s * .55, s * .08, -s * .55, -s * .16);
+  g.bezierCurveTo(-s * .55, -s * .42, -s * .2, -s * .52, 0, -s * .26);
+  g.bezierCurveTo(s * .2, -s * .52, s * .55, -s * .42, s * .55, -s * .16);
+  g.bezierCurveTo(s * .55, s * .08, s * .1, s * .36, 0, s * .46); g.closePath();
+}
+function buildMemoBoards(S, PX) {
+  const BW = 10.4, BH = 4.9, BY = 3.55, PPU = 150, CW = Math.round(BW * PPU), CH = Math.round(BH * PPU);
+  const boards = [-1, 1].map(sd => {
+    const zc = sd * 10.1, g = new THREE.Group(); g.position.set(PX - .36, BY, zc); g.rotation.y = -Math.PI / 2; G.add(g);
+    // 나무 액자 + 칠판
+    g.add(mesh(roundedBox(BW + .5, BH + .5, .14, .06), clay('#a67b52', { roughness: .8 }), [0, 0, -.04]));
+    const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH;
+    const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4; tex.colorSpace = THREE.SRGBColorSpace;
+    const face = mesh(new THREE.PlaneGeometry(BW, BH), new THREE.MeshStandardMaterial({ map: tex, roughness: .95, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: .28 }), [0, 0, .04], { cast: false }); g.add(face);
+    g.add(mesh(roundedBox(BW + .2, .16, .3, .05), clay('#8e6542'), [0, -BH / 2 - .2, .12])); // 분필 받침
+    [['#fff', -.4], ['#ffd0dc', .1], ['#ffe9a8', .5]].forEach(([c, x]) => g.add(mesh(new THREE.CylinderGeometry(.04, .04, .32, 8), clay(c), [x + sd * 2.5, -BH / 2 - .09, .14], { rot: [0, 0, Math.PI / 2], cast: false })));
+    const head = textPlane([{ t: sd < 0 ? '기대평 남기기' : '응원 메시지 보드', size: 46, color: '#7a5a3a', weight: 700 }, { t: '〈실연당한 사람들을 위한 일곱 시 조찬모임〉 12월 30일 개봉', size: 24, color: '#9a8466', weight: 400 }], 7.2, 1.15, { gap: 1.5 });
+    head.position.set(PX - .36, BY + BH / 2 + .95, zc); head.rotation.y = -Math.PI / 2; G.add(head);
+    return { sd, zc, cv, tex, face, drawn: [] };
+  });
+  const memos = new Map(), order = [];
+  const CAP = 70; // 보드 하나에 보이는 최대 메모 수 (나머지는 목록에서)
+  const spotOf = (id, k) => { // 메모 자리: 겹침을 줄이려고 격자 칸 + 흔들림
+    const cols = 11, rows = 6, cell = (Math.floor(mmix(id + 'c') * cols * rows) + k * 7) % (cols * rows);
+    const cx = (cell % cols + .5 + (mmix(id + 'x') - .5) * .7) / cols, cy = (Math.floor(cell / cols) + .5 + (mmix(id + 'y') - .5) * .6) / rows;
+    return [.07 + cx * .86, .12 + cy * .78]; // 가장자리에 잘리지 않게
+  };
+  function drawBoard(B) {
+    const g = B.cv.getContext('2d'), W = B.cv.width, H = B.cv.height;
+    // 칠판 바탕 + 분필 자국
+    const gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, '#35503f'); gr.addColorStop(1, '#2b4334'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    g.globalAlpha = .06; g.fillStyle = '#fff'; for (let i = 0; i < 90; i++) { const x = mmix('cx' + i + B.sd) * W, y = mmix('cy' + i + B.sd) * H; g.beginPath(); g.ellipse(x, y, 60 + mmix('cw' + i) * 120, 8 + mmix('ch' + i) * 14, mmix('cr' + i) * 3, 0, 7); g.fill(); }
+    g.globalAlpha = 1;
+    const list = order.filter(id => memos.get(id).board === B.sd).slice(-CAP);
+    B.drawn = [];
+    if (!list.length) { g.fillStyle = 'rgba(255,255,255,.55)'; g.font = '600 42px "Gowun Batang",serif'; g.textAlign = 'center'; g.fillText('첫 메모를 붙여주세요 ✎', W / 2, H / 2); }
+    list.forEach((id, k) => {
+      const d = memos.get(id).doc, [fx, fy] = spotOf(id, 0), x = fx * W, y = fy * H, s = 120, rot = (mmix(id + 'r') - .5) * .35, shape = AR.memoShapes.includes(d.sh) ? d.sh : 'square', col = AR.memoCols[clamp(d.col | 0, 0, 4)];
+      g.save(); g.translate(x, y); g.rotate(rot);
+      g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 12; g.shadowOffsetY = 5;
+      if (shape === 'heart') heartPath(g, s * 1.08); else memoPath(g, shape, s);
+      g.fillStyle = col; g.fill(); g.shadowColor = 'transparent';
+      // 압정
+      g.fillStyle = '#d9534f'; g.beginPath(); g.arc(0, shape === 'star' ? -s * .2 : -s * .33, 6, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.arc(-2, (shape === 'star' ? -s * .2 : -s * .33) - 2, 2.5, 0, 7); g.fill();
+      // 글
+      g.fillStyle = '#4a3b2f'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const fs = shape === 'star' ? 12 : 14; g.font = `600 ${fs}px "Gowun Batang","Noto Sans KR",serif`;
+      const maxW = shape === 'star' ? s * .4 : shape === 'heart' ? s * .62 : s * .74, maxL = shape === 'star' ? 2 : shape === 'heart' ? 4 : 3;
+      const lines = []; let cur = '';
+      for (const ch of clean(d.text, 300).replace(/\s+/g, ' ').trim()) { if (g.measureText(cur + ch).width > maxW) { lines.push(cur); cur = ch.trim(); if (lines.length >= maxL) break; } else cur += ch; }
+      if (lines.length < maxL && cur) lines.push(cur); else if (lines.length >= maxL) lines[maxL - 1] = lines[maxL - 1].slice(0, -1) + '…';
+      const lh = fs * 1.32, y0 = (shape === 'heart' ? -s * .02 : shape === 'star' ? s * .08 : s * .04) - (lines.length - 1) * lh / 2;
+      lines.forEach((l, i) => g.fillText(l, 0, y0 + i * lh));
+      g.font = `500 10px "Noto Sans KR",sans-serif`; g.fillStyle = 'rgba(74,59,47,.6)';
+      if (shape === 'square' || shape === 'circle') g.fillText('- ' + (d.seed ? '관객' : clean(d.n, 10) || '익명'), 0, s * .33);
+      g.restore();
+      B.drawn.push({ id, x, y, r: s * .45 });
+    });
+    B.tex.needsUpdate = true;
+  }
+  let dirty = new Set(), tmr = 0;
+  const redraw = sd => { dirty.add(sd); clearTimeout(tmr); tmr = setTimeout(() => { boards.forEach(B => dirty.has(B.sd) && drawBoard(B)); dirty.clear(); }, 60); };
+  function addMemo(doc, animate) {
+    if (memos.has(doc.id)) return;
+    const board = mmix(doc.id + 'b') < .5 ? -1 : 1;
+    memos.set(doc.id, { doc, board }); order.push(doc.id); order.sort((a, b) => (memos.get(a).doc.ts || 0) - (memos.get(b).doc.ts || 0)); DocCache.set(doc.id, doc);
+    redraw(board);
+    if (animate) { const B = boards.find(b => b.sd === board); sparkle(new THREE.Vector3(PX - .6, 3.6, B.zc), AR.memoCols[clamp(doc.col | 0, 0, 4)]); }
+  }
+  function removeMemo(id) { const m = memos.get(id); if (!m) return; memos.delete(id); order.splice(order.indexOf(id), 1); redraw(m.board); }
+  AR.memos = memos; AR.removeMemo = removeMemo;
+  const seeds = new Map();
+  [['개봉하면 바로 보러 갈게요! 너무 기대돼요', 'heart', 1], ['예고편 보고 울컥했어요. 꼭 극장에서 볼게요', 'square', 0], ['이별한 모든 사람들에게 위로가 되길', 'star', 2], ['배우님들 조합 미쳤다… 12월 30일만 기다림', 'circle', 3], ['연말에 혼자 보러 갈 영화 찾았다', 'square', 4], ['흥행 가즈아!! 응원합니다', 'star', 0]].forEach(([t, sh, col], i) => { const d = { id: 'seed-m' + i, text: t, sh, col, ts: Date.now() - (i + 1) * 3600000 * 5, n: '관객', seed: 1 }; seeds.set(d.id, d); addMemo(d, false); });
+  boards.forEach(drawBoard);
+  Net.watchDel(AR.MEMOS, seeds, id => removeMemo(id));
+  S.subs.push(Net.listen(AR.MEMOS, { limit: CAP * 2 }, {
+    added(doc, initial) { doc.text = clean(doc.text, 300); if (!doc.text) return; addMemo(doc, !initial); if (!initial && !Net.isMine(doc)) feed(`📌 ${clean(doc.n, 14) || '누군가'}님이 응원 메모를 붙였어요`); },
+    removed(id) { removeMemo(id); }
+  }));
+  boards.forEach(B => {
+    boxCol(S, PX - .35, B.zc, .5, BW + .4);
+    addInter(S, { id: 'memo' + B.sd, pos: [PX - 2.2, B.zc], r: 3.4, label: '기대평·응원 메모 남기기', action: () => openMemoModal() });
+    addInter(S, { id: 'memoface' + B.sd, pos: [PX - 2.2, B.zc], r: 99, noProx: true, meshes: [B.face], resolve: h => {
+      if (!h.uv) return null; const x = h.uv.x * B.cv.width, y = (1 - h.uv.y) * B.cv.height;
+      for (let i = B.drawn.length - 1; i >= 0; i--) { const m = B.drawn[i]; if (Math.hypot(m.x - x, m.y - y) < m.r) return { pos: [PX - 2.2, B.zc], r: 99, label: '메모 읽기', action: () => readMemo(m.id) }; }
+      return { pos: [PX - 2.2, B.zc], r: 99, label: '메모 남기기', action: () => openMemoModal() };
+    } });
+  });
+}
+function openMemoModal() {
+  Sound.sfx('soft');
+  let shape = 'heart', col = 0;
+  const shapeIco = { heart: '♥', star: '★', square: '■', circle: '●' };
+  openModal(`<div class="kicker">기대평 · 응원 보드</div><h3>영화에 한마디 남겨주세요</h3>
+    <p class="desc">〈실연당한 사람들을 위한 일곱 시 조찬모임〉에 대한 기대평이나 응원 메시지를 메모지에 적어 칠판에 붙여주세요.</p>
+    <div class="memoshapes">${AR.memoShapes.map(s => `<button data-s="${s}" class="${s === shape ? 'on' : ''}">${shapeIco[s]}</button>`).join('')}</div>
+    <div class="swatches">${AR.memoCols.map((c, i) => `<button class="sw ${i === col ? 'on' : ''}" data-c="${i}" style="background:${c}"></button>`).join('')}</div>
+    <textarea class="letter" id="mtext" maxlength="300" placeholder="예) 개봉하면 꼭 극장에서 볼게요!"></textarea><div class="count" id="mcount"></div>${pinField('mpin')}
+    <p class="notice">비방·욕설 등 부적절한 내용은 삭제될 수 있습니다.</p>
+    <div class="btns"><button class="btn ghost" data-a="list">붙은 메모 보기</button><button class="btn" data-a="go" disabled>메모 붙이기</button></div>`, c => {
+    const ta = c.querySelector('#mtext'), go = c.querySelector('[data-a=go]');
+    bindCounter(c, '#mtext', '#mcount', 300);
+    const upd = () => { go.disabled = !ta.value.trim() || !pinOk(pe.value); };
+    const pe = bindPin(c, '#mpin', upd); ta.addEventListener('input', upd);
+    c.querySelectorAll('.memoshapes button').forEach(b => b.onclick = () => { c.querySelectorAll('.memoshapes button').forEach(x => x.classList.remove('on')); b.classList.add('on'); shape = b.dataset.s; });
+    c.querySelectorAll('.sw').forEach(b => b.onclick = () => { c.querySelectorAll('.sw').forEach(x => x.classList.remove('on')); b.classList.add('on'); col = +b.dataset.c; });
+    c.querySelector('[data-a=list]').onclick = () => openMemoList();
+    go.onclick = () => {
+      const text = clean(ta.value, 300); if (!text || !pinOk(pe.value)) return;
+      closeModal(); const id = Net.newId(); Net.add(AR.MEMOS, { text, sh: shape, col, pk: pinHash(id, pe.value) }, id);
+      Sound.sfx('chime'); toast('메모를 붙였어요. 응원 고마워요!', 2200);
+    };
+    setTimeout(() => ta.focus(), 50);
+  });
+}
+function openMemoList() {
+  const arr = [...AR.memos.values()].map(m => m.doc);
+  openModal(`<div class="kicker">기대평 · 응원 보드</div><h3>붙어 있는 메모</h3><div class="browse"></div>
+    <div class="btns"><button class="btn ghost" data-a="write">메모 남기기</button><button class="btn" data-a="close">닫기</button></div>`, c => {
+    browseList(c.querySelector('.browse'), 'memos', arr, { col: AR.MEMOS, field: 'text', text: d => clean(d.text, 300), color: d => AR.memoCols[clamp(d.col | 0, 0, 4)], score: () => 0, scoreMap: () => new Map(), open: readMemo });
+    c.querySelector('[data-a=write]').onclick = () => openMemoModal();
+    c.querySelector('[data-a=close]').onclick = closeModal;
+  });
+}
+function readMemo(id) {
+  const m = AR.memos && AR.memos.get(id), d = m ? m.doc : DocCache.get(id); if (!d) return; Sound.sfx('paper');
+  const ico = { heart: '♥', star: '★', square: '■', circle: '●' }[d.sh] || '■';
+  openModal(`<div class="kicker">기대평 · 응원 메모 ${ico}</div>
+    <div class="reading" style="border-left:6px solid ${AR.memoCols[clamp(d.col | 0, 0, 4)]}">${esc(clean(d.text, 300))}</div>
+    <div class="meta"><span>${d.seed ? '관객' : esc(clean(d.n, 14) || '익명')} · ${ago(d.ts)}</span><span>${Net.isMine(d) ? '내 메모' : ''}</span></div>
+    <div class="btns"><button class="btn ghost" data-a="list">다른 메모</button><button class="btn" data-a="close">닫기</button></div>
+    <div class="meta"><span></span><span><button class="linkish" data-a="report">신고하기</button> · <button class="linkish" data-a="pdel">삭제하기</button>${Net.admin && !d.seed ? ` · <button class="linkish" data-a="del">삭제(관리자)</button>` : ''}</span></div>`, c => {
+    c.querySelector('[data-a=list]').onclick = () => openMemoList();
+    c.querySelector('[data-a=close]').onclick = closeModal;
+    c.querySelector('[data-a=pdel]').onclick = () => askDeletePin(AR.MEMOS, d);
+    c.querySelector('[data-a=report]').onclick = () => { Net.report('memo', id); AR.removeMemo && AR.removeMemo(id); DocCache.delete(id); if (ListState.memos && ListState.memos.list) ListState.memos.list = ListState.memos.list.filter(x => x.id !== id); closeModal(); toast('신고가 접수되어 숨김 처리했어요'); };
+    const dl = c.querySelector('[data-a=del]'); if (dl) dl.onclick = () => { Net.remove(AR.MEMOS, id); closeModal(); toast('삭제했어요'); };
+  });
 }
 
 /* =====================================================================
