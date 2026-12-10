@@ -2043,16 +2043,26 @@ function buildGoodbye() {
   const up = new THREE.Vector3(0, 1, 0), hangPts = [];
   const BR = [[0, .95, 1.75, 1.85], [1.15, 1.05, 1.6, 2.05], [2.3, .9, 1.8, 1.8], [3.4, 1.05, 1.55, 2.15], [4.5, .95, 1.7, 1.95], [5.5, 1.1, 1.5, 2.25], [.6, .45, 1.3, 2.35], [2.9, .5, 1.25, 2.35], [4.9, .4, 1.2, 2.3]];
   const branchEnds = [];
-  BR.forEach(([a, tilt, len, y0], bi) => {
+  BR.forEach(([a, tilt, len0, y0], bi) => {
+    const len = len0 * 1.35; // 가지를 길게
     const dir = new THREE.Vector3(Math.cos(a) * Math.sin(tilt), Math.cos(tilt), Math.sin(a) * Math.sin(tilt)).normalize();
     const start = new THREE.Vector3(0, y0, 0), end = start.clone().addScaledVector(dir, len);
     const br = mesh(new THREE.CylinderGeometry(.045, .1, len, 8), trunkM, [0, 0, 0]); br.position.copy(start).lerp(end, .5); br.quaternion.setFromUnitVectors(up, dir); crown.add(br);
     const tdir = dir.clone().add(new THREE.Vector3(Math.cos(a + 1.2) * .7, .2, Math.sin(a + 1.2) * .7)).normalize(), tl0 = start.clone().lerp(end, .6), tlen = .7;
     const tw = mesh(new THREE.CylinderGeometry(.022, .045, tlen, 6), trunkM, [0, 0, 0]); tw.position.copy(tl0).addScaledVector(tdir, tlen / 2); tw.quaternion.setFromUnitVectors(up, tdir); crown.add(tw);
     if (tilt > .7) { [.45, .62, .8, .96].forEach(k => hangPts.push(start.clone().lerp(end, k))); hangPts.push(tl0.clone().addScaledVector(tdir, tlen * .9)); }
+    // 잔가지를 여러 개 뻗어 편지를 걸 자리를 늘림
+    const side = new THREE.Vector3().crossVectors(dir, up).normalize(); if (side.lengthSq() < .01) side.set(1, 0, 0);
+    for (let s = 0; s < 6; s++) {
+      const t = .28 + s * .12, base = start.clone().lerp(end, t), sgn = s % 2 ? 1 : -1, sl = .55 + hashN('sl' + bi, s) * .4;
+      const sd = dir.clone().multiplyScalar(.55).addScaledVector(side, sgn * (.75 + hashN('sx' + bi, s) * .3)).add(new THREE.Vector3(0, -.05 + hashN('sy' + bi, s) * .25, 0)).normalize();
+      const sb = mesh(new THREE.CylinderGeometry(.014, .03, sl, 5), trunkM, [0, 0, 0]); sb.position.copy(base).addScaledVector(sd, sl / 2); sb.quaternion.setFromUnitVectors(up, sd); crown.add(sb);
+      [.4, .65, .9].forEach(k => hangPts.push(base.clone().addScaledVector(sd, sl * k)));
+    }
+
     branchEnds.push(end);
   });
-  const foliage = new THREE.Group(); foliage.scale.set(1.6, 1.22, 1.6); foliage.position.y = -.55; crown.add(foliage);
+  const foliage = new THREE.Group(); foliage.scale.set(1.6, 1.22, 1.6); foliage.position.y = -.55; foliage.visible = false; crown.add(foliage); // 나뭇잎 없이 편지만
   const leafCols = ['#b5d98a', '#9cb89a', '#7fc06a', '#c6e3a0', '#8fae86'];
   const blobs = [];
   branchEnds.forEach(e => { for (let k = 0; k < 3; k++) blobs.push([e.x + rand(-.45, .45), e.y + rand(.0, .5), e.z + rand(-.45, .45), rand(.4, .66)]); });
@@ -2195,7 +2205,7 @@ function buildGoodbye() {
   // 기본으로 심겨 있는 튤립 줄 (정원이 비어 보이지 않도록)
   // 기본 꽃: 화단마다 여러 종류·색을 듬성듬성 (방문자가 심을 자리를 남겨둠)
   GB.beds.forEach((b, i) => { const [bx, bz, w, d] = b; let sd = 9301 + i * 4973; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-    for (let q = 0; q < 8; q++) { const k = Math.floor(r() * 5), c = Math.floor(r() * 7), cx = bx - w / 2 + .45 + r() * (w - .9), cz = bz - d / 2 + .45 + r() * (d - .9); FL.add(cx, cz, k, c, -99); if (r() < .5) FL.add(clamp(cx + .34, bx - w / 2 + .3, bx + w / 2 - .3), clamp(cz + .2, bz - d / 2 + .3, bz + d / 2 - .3), k, c, -99); } });
+    for (let q = 0; q < 5; q++) { const k = Math.floor(r() * 5), c = Math.floor(r() * 7), cx = bx - w / 2 + .45 + r() * (w - .9), cz = bz - d / 2 + .45 + r() * (d - .9); FL.add(cx, cz, k, c, -99); if (r() < .5) FL.add(clamp(cx + .34, bx - w / 2 + .3, bx + w / 2 - .3), clamp(cz + .2, bz - d / 2 + .3, bz + d / 2 - .3), k, c, -99); } });
   S.subs.push(Net.listen(GB.FLOWERS, { limit: 1000 }, {
     added(doc, initial) {
       const b = GB.beds[doc.b | 0]; if (!b) return;
@@ -2409,9 +2419,10 @@ function makeFlowerSystem() {
   [stem, leaf, ...headM, ...centerM.filter(Boolean)].forEach(m => { m.count = 0; m.frustumCulled = false; m.castShadow = true; group.add(m); });
   const list = [], counts = [0, 0, 0, 0, 0];
   const H = [.55, .5, .5, .5, .95];
+  const FS = .8; // 꽃 크기 0.8배
   function add(x, z, k, c, born) {
     if (list.length >= CAP) return;
-    const h = H[k] + hash(x + ',' + z) * .15;
+    const h = (H[k] + hash(x + ',' + z) * .15) * FS;
     const f = { x, z, k, c, born, h, i: list.length, hi: counts[k]++, ry: hash(z + ':' + x) * 6.28, done: false };
     list.push(f);
     stem.count = leaf.count = list.length;
@@ -2421,11 +2432,11 @@ function makeFlowerSystem() {
   }
   function place(f, a) {
     const g1 = easeOut(clamp(a / .55, 0, 1)), g2 = easeBack(clamp((a - .3) / .8, 0, 1));
-    setInst(stem, f.i, f.x, 0, f.z, [1, Math.max(.001, f.h * g1), 1]);
-    setInst(leaf, f.i, f.x + Math.cos(f.ry) * .09, f.h * .32 * g1, f.z + Math.sin(f.ry) * .09, [.13 * g1 + .001, .03, .06], 0, -f.ry, .5);
-    const s = Math.max(.001, g2);
+    setInst(stem, f.i, f.x, 0, f.z, [FS, Math.max(.001, f.h * g1), FS]);
+    setInst(leaf, f.i, f.x + Math.cos(f.ry) * .09, f.h * .32 * g1, f.z + Math.sin(f.ry) * .09, [(.13 * g1 + .001) * FS, .03 * FS, .06 * FS], 0, -f.ry, .5);
+    const s = Math.max(.001, g2) * FS;
     setInst(headM[f.k], f.hi, f.x, f.h * g1, f.z, s, 0, f.ry, 0);
-    if (centerM[f.k]) setInst(centerM[f.k], f.hi, f.x, f.h * g1 + (f.k === 1 ? .015 : .03), f.z, s, 0, f.ry, 0);
+    if (centerM[f.k]) setInst(centerM[f.k], f.hi, f.x, f.h * g1 + (f.k === 1 ? .015 : .03) * FS, f.z, s, 0, f.ry, 0);
     stem.instanceMatrix.needsUpdate = leaf.instanceMatrix.needsUpdate = headM[f.k].instanceMatrix.needsUpdate = true;
     if (centerM[f.k]) centerM[f.k].instanceMatrix.needsUpdate = true;
   }
@@ -2626,7 +2637,7 @@ function buildDelete() {
   buildDesks(S);
 
 
-  const drums = [[18.4, 26], [19, 24.6], [-19.2, 25], [-18.4, 26.4], [-19.4, -2.6], [19.4, -18.6]];
+  const drums = [[18.4, 26], [19, 24.6], [19.4, -18.6]];
   G.add(instanced(new THREE.CylinderGeometry(.6, .6, 1.4, 20), clay('#ffffff', { roughness: .55, metalness: .2 }), drums.map((d, i) => ({ p: [d[0], .7, d[1]], c: i % 2 ? '#7a1c22' : '#3c3a3f' }))));
   drums.forEach(d => circleCol(S, d[0], d[1], .75));
   const cones = [[-3.6, 22], [3.6, 22], [13, 22]];
@@ -2852,16 +2863,16 @@ function buildDesks(S) {
 
 /* ---------- M2: death note bookcase ---------- */
 function buildBookcase(S) {
-  const X = -20.25, z0 = 1.2, z1 = 20.2, W = z1 - z0, shelves = 6, perShelf = 41;
+  const X = -20.25, z0 = -2.6, z1 = 30.6, W = z1 - z0, shelves = 9, perShelf = 72;
   const bc = new THREE.Group(); G.add(bc);
   const woodM = clay('#3a1f22'), trimM = clay('#5a2e30');
-  bc.add(mesh(roundedBox(.3, 7.4, W + .6, .1, 3), woodM, [X - .5, 3.7, (z0 + z1) / 2]));
-  [z0 - .2, z1 + .2].forEach(z => bc.add(mesh(roundedBox(1.2, 7.6, .3, .1, 3), trimM, [X, 3.8, z])));
+  bc.add(mesh(roundedBox(.3, 11, W + .6, .1, 3), woodM, [X - .5, 5.5, (z0 + z1) / 2]));
+  [z0 - .2, z1 + .2].forEach(z => bc.add(mesh(roundedBox(1.2, 11.2, .3, .1, 3), trimM, [X, 5.6, z])));
   const shelfY = []; for (let i = 0; i < shelves; i++) shelfY.push(.35 + i * 1.18);
   shelfY.forEach(y => bc.add(mesh(roundedBox(1.2, .12, W + .3, .05, 2), trimM, [X, y, (z0 + z1) / 2])));
-  bc.add(mesh(roundedBox(1.4, .3, W + .8, .1, 3), trimM, [X, 7.5, (z0 + z1) / 2]));
+  bc.add(mesh(roundedBox(1.4, .3, W + .8, .1, 3), trimM, [X, 11.1, (z0 + z1) / 2]));
   const title = textPlane([{ t: 'DEATH NOTE ARCHIVE', size: 70, font: '"Cormorant Garamond", serif', weight: 600, color: '#ffd9dd', spacing: 12, glow: '#ff2a48' }, { t: '하지 못한 말들의 책장', size: 40, color: '#ff9aa4', weight: 700 }], 7, 1.5, { gap: 1.25 });
-  title.position.set(X + .62, 8.35, (z0 + z1) / 2); title.rotation.y = Math.PI / 2; bc.add(title);
+  title.position.set(X + .62, 11.95, (z0 + z1) / 2); title.rotation.y = Math.PI / 2; bc.add(title);
   // slots
   const slots = []; const step = W / perShelf;
   shelfY.slice().reverse().forEach((y, si) => { for (let k = 0; k < perShelf; k++) { const h = .72 + hashN('bh' + si, k) * .28; slots.push({ x: X + .05, y: y + .06 + h / 2, z: z1 - step * (k + .5), h, t: step * (.78 + hashN('bt' + si, k) * .18), lean: hashN('bl' + si, k) < .08 ? .16 : 0 }); } });
@@ -2917,7 +2928,6 @@ function buildBookcase(S) {
   }));
   boxCol(S, X, (z0 + z1) / 2, 1.4, W + .8);
   
-  addInter(S, { id: 'notes', pos: [X + 2.2, (z0 + z1) / 2], getPos: () => [X + 2, clamp(player.position.z, z0 + 1, z1 - 1)], r: 2.4, label: '데스노트 · 기록하기 / 책장 보기', meshes: [bc], action: () => openNoteModal('write') });
   addInter(S, { id: 'book', pos: [X + 2.2, (z0 + z1) / 2], r: 99, noProx: true, meshes: [books], resolve: h => { const s = slots[h.instanceId]; if (!s || !s.doc) return null; return { pos: [X + 2.2, s.z], r: 99, action: () => readNote(s.doc) }; } });
 }
 function openNoteModal(tab) {
