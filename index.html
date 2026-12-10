@@ -2079,19 +2079,19 @@ function buildGoodbye() {
     const br = mesh(new THREE.CylinderGeometry(.045, .1, len, 8), trunkM, [0, 0, 0]); br.position.copy(start).lerp(end, .5); br.quaternion.setFromUnitVectors(up, dir); crown.add(br);
     const tdir = dir.clone().add(new THREE.Vector3(Math.cos(a + 1.2) * .7, .2, Math.sin(a + 1.2) * .7)).normalize(), tl0 = start.clone().lerp(end, .6), tlen = .7;
     const tw = mesh(new THREE.CylinderGeometry(.022, .045, tlen, 6), trunkM, [0, 0, 0]); tw.position.copy(tl0).addScaledVector(tdir, tlen / 2); tw.quaternion.setFromUnitVectors(up, tdir); crown.add(tw);
-    if (tilt > .7) { [.45, .62, .8, .96].forEach(k => hangPts.push(start.clone().lerp(end, k))); hangPts.push(tl0.clone().addScaledVector(tdir, tlen * .9)); }
+    if (tilt > .7) { [.36, .44, .52, .6, .68, .76, .84, .92, 1].forEach(k => hangPts.push(start.clone().lerp(end, k))); hangPts.push(tl0.clone().addScaledVector(tdir, tlen * .9)); }
     // 잔가지를 여러 개 뻗어 편지를 걸 자리를 늘림
     const side = new THREE.Vector3().crossVectors(dir, up).normalize(); if (side.lengthSq() < .01) side.set(1, 0, 0);
     for (let s = 0; s < 6; s++) {
       const t = .28 + s * .12, base = start.clone().lerp(end, t), sgn = s % 2 ? 1 : -1, sl = .55 + hashN('sl' + bi, s) * .4;
       const sd = dir.clone().multiplyScalar(.55).addScaledVector(side, sgn * (.75 + hashN('sx' + bi, s) * .3)).add(new THREE.Vector3(0, -.05 + hashN('sy' + bi, s) * .25, 0)).normalize();
       const sb = mesh(new THREE.CylinderGeometry(.014, .03, sl, 5), trunkM, [0, 0, 0]); sb.position.copy(base).addScaledVector(sd, sl / 2); sb.quaternion.setFromUnitVectors(up, sd); crown.add(sb);
-      [.4, .65, .9].forEach(k => hangPts.push(base.clone().addScaledVector(sd, sl * k)));
+      [.3, .45, .6, .75, .9, 1].forEach(k => hangPts.push(base.clone().addScaledVector(sd, sl * k)));
     }
 
     branchEnds.push(end);
   });
-  const foliage = new THREE.Group(); foliage.scale.set(1.6, 1.22, 1.6); foliage.position.y = -.55; crown.add(foliage);
+  const foliage = new THREE.Group(); foliage.scale.set(1.6, 1.22, 1.6); foliage.position.y = -.55; foliage.visible = false; crown.add(foliage); // 초록 잎 없이 편지만 매달림
   const leafCols = ['#b5d98a', '#9cb89a', '#7fc06a', '#c6e3a0', '#8fae86'];
   const blobs = [];
   branchEnds.forEach(e => { for (let k = 0; k < 3; k++) blobs.push([e.x + rand(-.45, .45), e.y + rand(.0, .5), e.z + rand(-.45, .45), rand(.4, .66)]); });
@@ -2114,100 +2114,92 @@ function buildGoodbye() {
   tree.add(instanced(new THREE.SphereGeometry(.45, 12, 9), clay('#ffffff', { roughness: .9 }), tbush, { receive: true }));
   circleCol(S, GB.tree[0], GB.tree[1], 2.1);
   GB.treeGap = GAP;
-  // ===== 편지 = 나뭇잎: 초록 잎 덩어리 겉면에 편지 잎이 하나씩 돋아남 (최근 LEAFCAP장, 나머지는 목록에서) =====
-  const LEAFCAP = lowPower ? 500 : 900;
-  const FSC = new THREE.Vector3(1.6, 1.22, 1.6), FPO = new THREE.Vector3(0, -.55, 0);
-  const slotPos = [], slotQuat = [], slotScale = [];
-  { // 잎 덩어리 바깥 겉면에만 (다른 덩어리 속에 묻히는 자리는 제외)
-    const area = blobs.map(b => b[3] * b[3]), tot = area.reduce((a, b) => a + b, 0), cum = []; area.reduce((acc, v, i) => (cum[i] = acc + v / tot), 0);
-    const inside = (x, y, z, skip) => blobs.some((c, ci) => ci !== skip && ((x - c[0]) / c[3]) ** 2 + ((y - c[1]) / (c[3] * .82)) ** 2 + ((z - c[2]) / c[3]) ** 2 < .97);
-    for (let q = 0; slotPos.length < LEAFCAP && q < LEAFCAP * 12; q++) {
-      const pr = hashN('lb', q); let bi = cum.findIndex(c => pr <= c); if (bi < 0) bi = blobs.length - 1; const b = blobs[bi];
-      const u = hashN('lu', q) * Math.PI * 2, v = Math.asin(hashN('lv', q) * 1.45 - .6), cv = Math.cos(v);
-      const dir = new THREE.Vector3(Math.cos(u) * cv, Math.sin(v), Math.sin(u) * cv);
-      const lx = b[0] + dir.x * b[3] * 1.05, ly = b[1] + dir.y * b[3] * .82 * 1.05, lz = b[2] + dir.z * b[3] * 1.05;
-      if (inside(lx, ly, lz, bi)) continue;
-      const p = new THREE.Vector3(lx, ly, lz).multiply(FSC).add(FPO);
-      const nrm = new THREE.Vector3(dir.x, dir.y * .35, dir.z).normalize(); // 땅에서 올려다봐도 잎 앞면이 보이도록 살짝 세움
-      const qt = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), nrm).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), hashN('lr', q) * 6.28));
-      slotPos.push(p); slotQuat.push(qt); slotScale.push(.9 + hashN('ls', q) * .3);
-    }
-  }
-  const leafShape = new THREE.Shape(); leafShape.moveTo(0, -.09); leafShape.bezierCurveTo(.1, -.07, .1, .05, 0, .12); leafShape.bezierCurveTo(-.1, .05, -.1, -.07, 0, -.09); // 통통한 잎 모양
-  const leafGeo = new THREE.ShapeGeometry(leafShape, 8).scale(1.7, 1.7, 1).translate(0, .05, 0);
-  const leafMesh = new THREE.InstancedMesh(leafGeo, new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#6a6258', side: THREE.DoubleSide }), slotPos.length); // 그늘진 아랫면에서도 편지 잎이 보이도록 살짝 밝게
-  leafMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(slotPos.length * 3).fill(1), 3); leafMesh.frustumCulled = false; leafMesh.castShadow = false;
-  const notesGroup = new THREE.Group(); crown.add(notesGroup); notesGroup.add(leafMesh);
-  // 잎맥(가운데 선)
-  const ribMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(.012, .3).translate(0, .06, 0), basic('#c9a890', { side: THREE.DoubleSide }), slotPos.length); ribMesh.frustumCulled = false; notesGroup.add(ribMesh);
+  const notesGroup = new THREE.Group(); crown.add(notesGroup);
   const tl = labelSprite('01', '소원나무', 'goodbye'); tl.position.set(GB.tree[0], 6.2, GB.tree[1] + 4.8); G.add(tl);
-  const _m = new THREE.Matrix4(), _s = new THREE.Vector3(), _off = new THREE.Vector3(0, 0, .004);
-  const hideSlot = i => { _m.makeScale(0, 0, 0); leafMesh.setMatrixAt(i, _m); ribMesh.setMatrixAt(i, _m); };
-  for (let i = 0; i < slotPos.length; i++) hideSlot(i);
-  const showSlot = (i, col) => {
-    const sc = slotScale[i]; _s.set(sc, sc, sc); _m.compose(slotPos[i], slotQuat[i], _s); leafMesh.setMatrixAt(i, _m); leafMesh.setColorAt(i, new THREE.Color(col));
-    const p2 = slotPos[i].clone().add(_off.clone().applyQuaternion(slotQuat[i])); _m.compose(p2, slotQuat[i], _s); ribMesh.setMatrixAt(i, _m);
-    leafMesh.instanceMatrix.needsUpdate = ribMesh.instanceMatrix.needsUpdate = true; leafMesh.instanceColor.needsUpdate = true;
-  };
-  const letters = new Map(), slotIds = new Array(slotPos.length).fill(null);
-  const reactions = new Map();
-  const onTree = () => { let n = 0; letters.forEach(L => { if (L.slot >= 0) n++; }); return n; };
-  function freeSlot(L) { if (L.slot >= 0) { hideSlot(L.slot); leafMesh.instanceMatrix.needsUpdate = ribMesh.instanceMatrix.needsUpdate = true; slotIds[L.slot] = null; L.slot = -1; } }
-  function pickSlot(id) {
-    let i = Math.floor(hash(id + 'leaf') * slotPos.length), tries = 0;
-    while (slotIds[i] && tries < slotPos.length) { i = (i + 13) % slotPos.length; tries++; }
-    return slotIds[i] ? -1 : i;
+  const cardGeo = roundedBox(.27, .36, .014, .012, 2), knotGeo = new THREE.SphereGeometry(.03, 8, 6);
+  // 달랑이는 종이마다 적힌 내용을 작은 글씨로 (최근 160장까지)
+  const txtGeo = new THREE.PlaneGeometry(.245, .33), textQ = [];
+  function noteText(card, text) {
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 172; const g = cv.getContext('2d');
+    g.fillStyle = '#4e3f35'; g.font = '600 14px "Gowun Batang","Noto Sans KR",serif'; g.textBaseline = 'top';
+    const lines = []; let cur = '';
+    for (const ch of String(text).replace(/\s+/g, ' ').trim()) { if (g.measureText(cur + ch).width > 110) { lines.push(cur); cur = ch.trim(); if (lines.length >= 8) break; } else cur += ch; }
+    if (lines.length < 8 && cur) lines.push(cur); else if (lines.length >= 8) lines[7] = lines[7].slice(0, -1) + '…';
+    lines.forEach((l, i) => g.fillText(l, 9, 12 + i * 19));
+    const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
+    const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
+    const f = new THREE.Mesh(txtGeo, m); f.position.z = .009; const b = new THREE.Mesh(txtGeo, m); b.position.z = -.009; b.rotation.y = Math.PI;
+    card.add(f, b); textQ.push({ card, f, b, tex, m });
+    if (textQ.length > 160) { const o = textQ.shift(); o.card.remove(o.f, o.b); o.tex.dispose(); o.m.dispose(); }
   }
-  const leafWorld = id => { const L = letters.get(id); return L && L.slot >= 0 ? crown.localToWorld(slotPos[L.slot].clone()) : crown.localToWorld(new THREE.Vector3(0, 3.4, 0)); };
+  const strGeo = new THREE.CylinderGeometry(.005, .005, 1, 4).translate(0, -.5, 0);
+  const strM = basic('#d98a8a');
+  const letters = new Map(), used = new Map();
+  const reactions = new Map();
+  function hangFor(id) {
+    let i = Math.floor(hash(id) * hangPts.length), tries = 0;
+    while (used.has(i) && tries < hangPts.length) { i = (i + 7) % hangPts.length; tries++; }
+    const p = hangPts[i].clone(); if (tries >= hangPts.length) p.add(new THREE.Vector3(rand(-.2, .2), 0, rand(-.2, .2)));
+    used.set(i, id); return { p, i };
+  }
+  const NCAP = lowPower ? 300 : 600; // 나무에 매달리는 최대 편지 수 (나머지는 목록에서)
+  function removeLetter(id) { const L = letters.get(id); if (L) { notesGroup.remove(L.piv); letters.delete(id); used.delete(L.slot); } }
   function addLetterNote(doc, animate) {
     if (letters.has(doc.id)) return;
-    const L = { doc, slot: -1 }; letters.set(doc.id, L); DocCache.set(doc.id, doc);
-    // 나무가 꽉 차면 가장 오래된 잎이 떨어지고 새 잎이 돋음
-    if (onTree() >= slotPos.length) { let old = null; letters.forEach(o => { if (o.slot >= 0 && !o.doc.seed && (!old || (o.doc.ts || 0) < (old.doc.ts || 0))) old = o; }); if (!old) letters.forEach(o => { if (!old && o.slot >= 0) old = o; }); if (old) { if ((old.doc.ts || 0) > (doc.ts || 0) && !animate) return; freeSlot(old); } }
-    const i = pickSlot(doc.id); if (i < 0) return;
-    L.slot = i; slotIds[i] = doc.id;
-    const col = GB.leafCols[clamp(doc.col | 0, 0, 4)];
+    DocCache.set(doc.id, doc);
+    if (letters.size >= NCAP) { let old = null; letters.forEach(o => { if (!o.doc.seed && (!old || (o.doc.ts || 0) < (old.doc.ts || 0))) old = o; }); if (!old) return; if (!animate && (old.doc.ts || 0) > (doc.ts || 0)) return; removeLetter(old.doc.id); }
+    const piv = new THREE.Group(); piv.scale.setScalar(.6);
+    const h = hangFor(doc.id), target = h.p, len = .22 + hashN(doc.id, 3) * .3;
+    const str = mesh(strGeo, strM, [0, 0, 0], { cast: false }); str.scale.y = len; piv.add(str);
+    const col = GB.leafCols[clamp(doc.col | 0, 0, 4)], sc = .85 + hashN(doc.id, 4) * .35;
+    const card = mesh(cardGeo, clay(col, { roughness: .95 }), [0, -len - .15 * sc, 0], { rot: [0, hash(doc.id + 'r') * 6.28, (hashN(doc.id, 5) - .5) * .3], scale: sc });
+    card.add(mesh(knotGeo, strM, [0, .19, 0], { cast: false }));
+    card.userData.letterId = doc.id; piv.add(card);
+    noteText(card, clean(doc.text, 1000));
+    notesGroup.add(piv);
+    const L = { doc, piv, leaf: card, ph: hash(doc.id) * 6, slot: h.i };
+    letters.set(doc.id, L);
     if (animate) {
-      const fly = mesh(leafGeo, new THREE.MeshStandardMaterial({ color: col, side: THREE.DoubleSide }), [0, 0, 0], { scale: 3 }); G.add(fly);
-      const from = (animate === 'me' ? player.position.clone() : new THREE.Vector3(GB.tree[0] + rand(-6, 6), 0, GB.tree[1] + 8)).add(new THREE.Vector3(0, 1.8, 0)), to = crown.localToWorld(slotPos[i].clone()), mid = from.clone().lerp(to, .5); mid.y += 2.5;
-      tween(1.6, k => { const e = easeOut(k); const a = from.clone().lerp(mid, e), b = mid.clone().lerp(to, e); fly.position.copy(a.lerp(b, e)); fly.rotation.set(k * 6, k * 9, 0); }, () => { G.remove(fly); if (L.slot === i) showSlot(i, col); sparkle(to, '#fff2c8'); });
-    } else showSlot(i, col);
+      const from = crown.worldToLocal((animate === 'me' ? player.position.clone() : new THREE.Vector3(rand(-6, 6), 0, 8)).add(new THREE.Vector3(0, 1.8, 0)));
+      piv.position.copy(from);
+      const mid = from.clone().lerp(target, .5); mid.y += 1.6;
+      tween(1.5, k => { const e = easeOut(k); const a = from.clone().lerp(mid, e), b = mid.clone().lerp(target, e); piv.position.copy(a.lerp(b, e)); piv.rotation.y = (1 - e) * 6; }, () => { piv.position.copy(target); sparkle(crown.localToWorld(target.clone()).add(new THREE.Vector3(0, -.4, 0)), '#fff2c8'); });
+    } else piv.position.copy(target);
+    updateGrowth();
   }
-  function removeLetter(id) { const L = letters.get(id); if (!L) return; freeSlot(L); letters.delete(id); }
-  GB.removeLetter = removeLetter; GB.leafWorld = leafWorld; GB.leafMesh = leafMesh;
   function updateGrowth() {
-    const show = Math.min(blossomPts.length, Math.floor(onTree() * .8));
+    const n = letters.size;
+    const show = Math.min(blossomPts.length, Math.floor(n * .8));
     for (let i = 0; i < blossomPts.length; i++) { const want = i < show ? 1 : .001; if (blossomShown[i] !== want) { blossomShown[i] = want; const p = blossomPts[i]; setInst(blossomM, i, p[0], p[1], p[2], want); } }
     blossomM.instanceMatrix.needsUpdate = true;
   }
   const seedL = new Map(); CONFIG.seeds.letters.forEach((t, i) => { const d = { id: 'seed-l' + i, text: t, col: i % 5, ts: Date.now() - (i + 2) * 86400000 * 1.3, n: '지난 방문자', seed: 1, pk: CONFIG.seeds.pk['seed-l' + i] }; seedL.set(d.id, d); addLetterNote(d, false); });
   Net.watchDel(GB.LETTERS, seedL, id => removeLetter(id));
-  S.subs.push(Net.listen(GB.LETTERS, { limit: LEAFCAP }, {
+  GB.hangN = hangPts.length; GB.removeLetter = removeLetter; GB.leafWorld = id => { const L = letters.get(id); return L ? L.leaf.getWorldPosition(new THREE.Vector3()) : crown.localToWorld(new THREE.Vector3(0, 3.4, 0)); };
+  S.subs.push(Net.listen(GB.LETTERS, { limit: NCAP }, {
     added(doc, initial) {
       doc.text = clean(doc.text, 2000); if (!doc.text) return;
       const mine = Net.isMine(doc);
       addLetterNote(doc, initial ? false : (mine ? 'me' : 'peer'));
-      if (!initial) updateGrowth();
       if (!initial && !mine) feed(`✉️ ${clean(doc.n, 14) || '누군가'}님이 소원나무에 쪽지를 걸었어요`);
     },
-    ready() { updateGrowth(); },
     removed(id) { removeLetter(id); }
   }));
-  setTimeout(updateGrowth, 2500);
   S.subs.push(Net.listen(GB.REACT, { limit: 20000 }, {
     added(doc, initial) {
       const r = reactions.get(doc.l) || { h: 0, f: 0 }; if (doc.k === 'f') r.f++; else r.h++; reactions.set(doc.l, r);
-      if (!initial) { if (letters.has(doc.l)) sparkle(leafWorld(doc.l), doc.k === 'f' ? '#ffd1e0' : '#ff8fa3'); if (!Net.isMine(doc)) feed(`${doc.k === 'f' ? '🌼' : '♡'} 누군가 쪽지에 마음을 남겼어요`); }
+      if (!initial) { const L = letters.get(doc.l); if (L) sparkle(L.leaf.getWorldPosition(new THREE.Vector3()), doc.k === 'f' ? '#ffd1e0' : '#ff8fa3'); if (!Net.isMine(doc)) feed(`${doc.k === 'f' ? '🌼' : '♡'} 누군가 쪽지에 마음을 남겼어요`); }
       if (GB.readingId === doc.l) renderReadCounts();
     }
   }));
   let wind = 0;
   S.updates.push((dt, t) => {
     wind = Math.sin(t * .55) * .5 + Math.sin(t * 1.7 + 1) * .2 + Math.max(0, Math.sin(t * .23)) * .4;
-    foliage.rotation.z = notesGroup.rotation.z = wind * .012; notesGroup.rotation.x = Math.sin(t * .8) * .004;
+    letters.forEach(L => { L.piv.rotation.z = Math.sin(t * 1.4 + L.ph) * .12 + wind * .2; L.piv.rotation.x = Math.cos(t * 1.1 + L.ph) * .08 + wind * .07; L.leaf.rotation.y += dt * .25 * Math.sin(L.ph + t * .3); });
+    foliage.rotation.z = wind * .012;
   });
   addInter(S, { id: 'tree', pos: [GB.tree[0] + Math.cos(GB.treeGap) * 2.6, GB.tree[1] + Math.sin(GB.treeGap) * 2.6], r: 4.4, label: '소원나무 · 소원 남기기', meshes: [tree], action: () => openLetterModal() });
-  addInter(S, { id: 'notes', pos: [GB.tree[0], GB.tree[1]], r: 99, noProx: true, meshes: [leafMesh], resolve: h => { const id = h.instanceId != null ? slotIds[h.instanceId] : null; if (!id) return null; return { pos: GB.tree, r: 99, action: () => readLetter(id) }; } });
+  addInter(S, { id: 'notes', pos: [GB.tree[0], GB.tree[1]], r: 99, noProx: true, meshes: [notesGroup], resolve: h => { let o = h.object; while (o && !o.userData.letterId) o = o.parent; const id = o && o.userData.letterId; if (!id) return null; return { pos: GB.tree, r: 99, action: () => readLetter(id) }; } });
   GB.letters = letters; GB.reactions = reactions; GB.addLetterNote = addLetterNote;
 
   // ---------- flower beds (M2) — raised wooden planter boxes ----------
