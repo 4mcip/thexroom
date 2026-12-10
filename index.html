@@ -2837,7 +2837,6 @@ function openBurnModal() {
     <div class="btns"><button class="btn ghost" data-a="no">닫기</button><button class="btn" data-a="go" disabled>종이 만들기</button></div>`, c => {
     const go = c.querySelector('[data-a=go]');
     c.querySelectorAll('.chip').forEach(b => b.onclick = () => { const k = b.dataset.k; sel.has(k) ? sel.delete(k) : sel.add(k); b.classList.toggle('on'); go.disabled = !sel.size; go.textContent = sel.size ? `종이 ${sel.size}장 만들기` : '종이 만들기'; });
-    c.querySelector('[data-a=no]').onclick = closeModal;
     go.onclick = () => { closeModal(); enterBurnMode([...sel]); };
   });
 }
@@ -2984,10 +2983,12 @@ function openNoteModal(tab, fresh) {
   if (tab === 'write') body = `<p class="desc">그동안 하지 못했던 말, 화났던 순간을 마음껏 적어요. 기록은 책장에 꽂히고, 다른 방문자에게 공개돼요.</p>
     <div class="swatches">${DL.noteCols.map((c, i) => `<button class="sw ${i === col ? 'on' : ''}" data-c="${i}" style="background:${c}"></button>`).join('')}</div>
     <textarea class="notebody" id="nbody" maxlength="2000" placeholder="적고 싶은 내용"></textarea><div class="count" id="ncount"></div>${pinField('npin')}<p class="notice">타인에 대한 비방이나 욕설 등 부적절한 내용은 삭제될 수 있습니다.</p>
-    <div class="btns"><button class="btn ghost" data-a="no">닫기</button><button class="btn" data-a="go" disabled>기록하고 꽂기</button></div>`;
-  else if (tab === 'shelf') body = '<div class="browse"></div>';
-  openModal(`<div class="kicker">데스노트</div><h3>${tab === 'write' ? '하고 싶은 말 기록하기' : '책장의 기록'}</h3>${tabs}${body}`, c => {
-    c.querySelectorAll('.tabs button').forEach(b => b.onclick = () => openNoteModal(b.dataset.t, true));
+    <div class="btns"><button class="btn ghost" data-a="shelf">책장 둘러보기</button><button class="btn" data-a="go" disabled>기록하고 꽂기</button></div>`;
+  else if (tab === 'shelf') body = '<div class="browse"></div><div class="btns"><button class="btn ghost" data-a="write">데스노트 쓰기</button><button class="btn" data-a="close">닫기</button></div>';
+  openModal(`<div class="kicker">데스노트</div><h3>${tab === 'write' ? '하고 싶은 말 기록하기' : '책장의 기록'}</h3>${body}`, c => {
+    const sb = c.querySelector('[data-a=shelf]'); if (sb) sb.onclick = () => openNoteModal('shelf');
+    const wb = c.querySelector('[data-a=write]'); if (wb) wb.onclick = () => openNoteModal('write');
+    const cb = c.querySelector('[data-a=close]'); if (cb) cb.onclick = closeModal;
     if (tab === 'shelf') browseList(c.querySelector('.browse'), 'notes', DL.notes.slice(), { col: DL.NOTES, field: 'b', scoreMap: () => { const m = new Map(); DL.reactions.forEach((r, k) => m.set(k, r.h + r.f)); return m; }, text: d => clean(d.b, 2000), color: d => DL.noteCols[clamp(d.col | 0, 0, 5)], score: d => { const r = DL.reactions.get(d.id); return r ? r.h + r.f : 0; }, open: readNote });
     if (tab !== 'write') return;
     const tb = c.querySelector('#nbody'), go = c.querySelector('[data-a=go]');
