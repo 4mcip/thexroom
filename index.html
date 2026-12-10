@@ -890,7 +890,7 @@ const SB = {
       const cols = this.activeCols().concat('_del').sort(), sig = cols.join('|');
       if (sig === this._sig && this.ch) return; this._sig = sig;
       if (this.ch) { try { this.client.removeChannel(this.ch); } catch (e) { } this.ch = null; this.live = false; }
-      const filter = 'col=in.(' + cols.map(c => '"' + c + '"').join(',') + ')';
+      const filter = 'col=in.(' + cols.join(',') + ')';
       this.ch = this.client.channel('xr-rec-' + Math.random().toString(36).slice(2, 7)).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'records', filter }, p => {
         const r = p && p.new; if (!r || r.hidden) return; this._row(r, false);
       }).subscribe(st => { this.live = st === 'SUBSCRIBED'; if (st === 'SUBSCRIBED') this.poll(); updateOnline(); });
@@ -934,7 +934,7 @@ const SB = {
       } catch (e) { }
     }
   },
-  async insert(col, doc) { const { error } = await this.client.from('records').insert({ col, doc }); if (error) throw error; },
+  async insert(col, doc) { const { data, error } = await this.client.from('records').insert({ col, doc }).select('id,col,doc'); if (error) throw error; const d = data && data[0] && data[0].doc; if (d && typeof d.id === 'string') (this.cols[col] || []).forEach(f => f(d, false)); }, // 내 기록은 바로 화면에 반영
   /* 각 X룸 접속 인원만 공유 (기록과 무관) */
   lobby() {
     if (this.lobbyCh || !this.ok) return;
@@ -2837,6 +2837,7 @@ function openBurnModal() {
     <div class="btns"><button class="btn ghost" data-a="no">닫기</button><button class="btn" data-a="go" disabled>종이 만들기</button></div>`, c => {
     const go = c.querySelector('[data-a=go]');
     c.querySelectorAll('.chip').forEach(b => b.onclick = () => { const k = b.dataset.k; sel.has(k) ? sel.delete(k) : sel.add(k); b.classList.toggle('on'); go.disabled = !sel.size; go.textContent = sel.size ? `종이 ${sel.size}장 만들기` : '종이 만들기'; });
+    c.querySelector('[data-a=no]').onclick = closeModal;
     go.onclick = () => { closeModal(); enterBurnMode([...sel]); };
   });
 }
@@ -2996,7 +2997,6 @@ function openNoteModal(tab, fresh) {
     const upd = () => { go.disabled = !tb.value.trim() || !pinOk(pe.value); };
     const pe = bindPin(c, '#npin', upd); tb.addEventListener('input', upd);
     c.querySelectorAll('.sw').forEach(b => b.onclick = () => { c.querySelectorAll('.sw').forEach(x => x.classList.remove('on')); b.classList.add('on'); col = +b.dataset.c; });
-    c.querySelector('[data-a=no]').onclick = closeModal;
     go.onclick = () => {
       const b = clean(tb.value, 2000); if (!b || !pinOk(pe.value)) return;
       const t = '';
