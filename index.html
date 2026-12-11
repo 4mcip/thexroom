@@ -897,6 +897,13 @@ const SB = {
       }).subscribe(st => { this.live = st === 'SUBSCRIBED'; if (st === 'SUBSCRIBED') this.poll(); updateOnline(); });
     }, 300);
   },
+  /* 전체 개수 (목록의 '전체 N개'와 같은 기준) */
+  _cnt: {},
+  async count(col) {
+    const k = this._cnt[col]; if (k && Date.now() - k.t < 20000) return k.n;
+    const { count, error } = await this.client.from('records').select('id', { count: 'exact', head: true }).eq('col', col); if (error) throw error;
+    this._cnt[col] = { n: count || 0, t: Date.now() }; return count || 0;
+  },
   /* 목록용 조회: 검색·정렬·페이지 단위로 필요한 만큼만 */
   async page(col, { q = '', field = 'text', sort = 'new', offset = 0, limit = 60, ids = null } = {}) {
     let qb = this.client.from('records').select('id,doc', { count: offset === 0 && !ids ? 'exact' : undefined }).eq('col', col);
@@ -1571,6 +1578,13 @@ function tween(dur, fn, done) { Tweens.push({ t: 0, dur, fn, done }); }
 function runTweens(dt) { for (let i = Tweens.length - 1; i >= 0; i--) { const w = Tweens[i]; w.t += dt; const k = Math.min(1, w.t / w.dur); w.fn(k); if (k >= 1) { Tweens.splice(i, 1); w.done && w.done(); } } }
 const easeOut = k => 1 - Math.pow(1 - k, 3);
 const easeBack = k => { const c = 1.7; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+
+/* 버튼 옆 (개수) 표시: 서버 전체 개수 + 기본 메시지 */
+function fillCount(el, col, local, seeds) {
+  if (!el) return; const set = n => { el.textContent = '(' + n.toLocaleString() + ')'; };
+  set(local);
+  if (SB.ok) SB.count(col).then(n => set(n + seeds)).catch(() => { });
+}
 
 /* =====================================================================
    P2P — 서버 없이 브라우저끼리 직접 연결 (Trystero · WebRTC)
@@ -2503,7 +2517,8 @@ function openLetterModal() {
     <p class="desc">나뭇잎 편지에 적어 소원나무에 걸어요. 걸린 편지는 다른 방문자도 읽을 수 있어요.</p>
     <textarea class="letter" id="ltext" maxlength="2000" placeholder="예) 고마웠어. 이제는 정말 안녕."></textarea><div class="count" id="lcount"></div>${pinField('lpin')}<p class="notice">타인에 대한 비방이나 욕설 등 부적절한 내용은 삭제될 수 있습니다.</p>
     <div class="swatches">${GB.leafCols.map((c, i) => `<button class="sw ${i === 0 ? 'on' : ''}" data-c="${i}" style="background:${c}" aria-label="잎 색"></button>`).join('')}</div>
-    <div class="btns"><button class="btn ghost" data-a="read">걸린 편지 읽기 (${n})</button><button class="btn" data-a="hang" disabled>나무에 걸기</button></div>`, c => {
+    <div class="btns"><button class="btn ghost" data-a="read">걸린 편지 읽기 <span class="cnt">(${n})</span></button><button class="btn" data-a="hang" disabled>나무에 걸기</button></div>`, c => {
+    fillCount(c.querySelector('[data-a=read] .cnt'), GB.LETTERS, n, [...GB.letters.values()].filter(L => L.doc.seed).length);
     const ta = c.querySelector('#ltext'), go = c.querySelector('[data-a=hang]');
     bindCounter(c, '#ltext', '#lcount', 2000);
     const upd = () => { go.disabled = !ta.value.trim() || !pinOk(pe.value); };
@@ -2985,10 +3000,10 @@ function openNoteModal(tab, fresh) {
   if (tab === 'write') body = `<p class="desc">그동안 하지 못했던 말, 화났던 순간을 마음껏 적어요. 기록은 책장에 꽂히고, 다른 방문자에게 공개돼요.</p>
     <div class="swatches">${DL.noteCols.map((c, i) => `<button class="sw ${i === col ? 'on' : ''}" data-c="${i}" style="background:${c}"></button>`).join('')}</div>
     <textarea class="notebody" id="nbody" maxlength="2000" placeholder="적고 싶은 내용"></textarea><div class="count" id="ncount"></div>${pinField('npin')}<p class="notice">타인에 대한 비방이나 욕설 등 부적절한 내용은 삭제될 수 있습니다.</p>
-    <div class="btns"><button class="btn ghost" data-a="shelf">책장 둘러보기</button><button class="btn" data-a="go" disabled>기록하고 꽂기</button></div>`;
+    <div class="btns"><button class="btn ghost" data-a="shelf">책장 둘러보기 <span class="cnt">(${DL.notes.length})</span></button><button class="btn" data-a="go" disabled>기록하고 꽂기</button></div>`;
   else if (tab === 'shelf') body = '<div class="browse"></div><div class="btns"><button class="btn ghost" data-a="write">데스노트 쓰기</button><button class="btn" data-a="close">닫기</button></div>';
   openModal(`<div class="kicker">데스노트</div><h3>${tab === 'write' ? '하고 싶은 말 기록하기' : '책장의 기록'}</h3>${body}`, c => {
-    const sb = c.querySelector('[data-a=shelf]'); if (sb) sb.onclick = () => openNoteModal('shelf');
+    const sb = c.querySelector('[data-a=shelf]'); if (sb) { sb.onclick = () => openNoteModal('shelf'); fillCount(sb.querySelector('.cnt'), DL.NOTES, DL.notes.length, DL.notes.filter(x => x.seed).length); }
     const wb = c.querySelector('[data-a=write]'); if (wb) wb.onclick = () => openNoteModal('write');
     const cb = c.querySelector('[data-a=close]'); if (cb) cb.onclick = closeModal;
     if (tab === 'shelf') browseList(c.querySelector('.browse'), 'notes', DL.notes.slice(), { col: DL.NOTES, field: 'b', scoreMap: () => { const m = new Map(); DL.reactions.forEach((r, k) => m.set(k, r.h + r.f)); return m; }, text: d => clean(d.b, 2000), color: d => DL.noteCols[clamp(d.col | 0, 0, 5)], score: d => { const r = DL.reactions.get(d.id); return r ? r.h + r.f : 0; }, open: readNote });
@@ -3813,7 +3828,7 @@ function buildMemoBoards(S, PX) {
   function removeMemo(id) { const m = memos.get(id); if (!m) return; memos.delete(id); order.splice(order.indexOf(id), 1); redraw(m.board); }
   AR.memos = memos; AR.removeMemo = removeMemo;
   const seeds = new Map();
-  [['개봉하면 바로 보러 갈게요! 너무 기대돼요', 'heart', 1], ['예고편 보고 울컥했어요. 꼭 극장에서 볼게요', 'square', 0], ['이별한 모든 사람들에게 위로가 되길', 'star', 2], ['배우님들 조합 미쳤다… 12월 30일만 기다림', 'circle', 3], ['연말에 혼자 보러 갈 영화 찾았다', 'square', 4], ['흥행 가즈아!! 응원합니다', 'star', 0]].forEach(([t, sh, col], i) => { const d = { id: 'seed-m' + i, text: t, sh, col, ts: Date.now() - (i + 1) * 3600000 * 5, n: '관객', seed: 1 }; seeds.set(d.id, d); addMemo(d, false); });
+  [['개봉하면 바로 보러 갈게요! 너무 기대돼요', 'heart', 1], ['예고편 보고 울컥했어요. 꼭 극장에서 볼게요', 'square', 0], ['이별한 모든 사람들에게 위로가 되길', 'star', 2], ['배우님들 조합 미쳤다… 12월 30일만 기다림', 'circle', 3], ['연말에 혼자 보러 갈 영화 찾았다', 'square', 4], ['흥행 가즈아!! 응원합니다', 'star', 0], ['12/30 달력에 동그라미 쳐놨어요', 'circle', 1], ['ㅠㅠ', 'heart', 1], ['헤어진 지 딱 1년 되는 날 개봉이라니… 이건 운명이다. 혼자 조용히 보고 와서 실컷 울고 털어버릴게요', 'square', 2], ['조찬모임 저도 가입하고 싶네요ㅋㅋ', 'circle', 4], ['대박나세요!!!', 'star', 3], ['예고편 음악 너무 좋아요 OST 언제 나와요?', 'square', 3], ['엄마랑 같이 볼게요 ♥', 'heart', 0], ['실연당한 사람 여기 한 명 추가요… 위로받으러 갑니다', 'square', 0], ['꼭 천만 가자', 'star', 1], ['원작 소설 읽고 너무 좋아서 영화화 소식 듣고 진짜 기다렸어요. 사강이랑 지훈 둘 다 상상했던 그 느낌 그대로라 벌써 설레요. 개봉 첫 주에 무조건 갑니다', 'square', 4], ['기대 이상일 듯', 'circle', 2], ['배우님들 연기 보러 갑니다 화이팅!', 'heart', 3], ['연말에 이런 영화 너무 필요했어', 'square', 1], ['아침 7시 조찬모임이라는 설정 너무 귀엽다', 'circle', 0], ['보고 나서 후기 남기러 다시 올게요~', 'star', 4], ['이별은 아프지만 영화는 기대돼요', 'heart', 2], ['친구가 이 사이트 보내줘서 들어왔는데 너무 예쁘네요. 영화도 이런 분위기면 좋겠다', 'square', 3], ['개봉 축하드려요 🎉', 'circle', 4], ['혼영 각', 'star', 2], ['떠나보낸 사람한테 못 한 말, 이 영화 보면서 정리해볼게요. 고마워요', 'heart', 4]].forEach(([t, sh, col], i) => { const d = { id: 'seed-m' + i, text: t, sh, col, ts: Date.now() - (i + 1) * 3600000 * 2.3, n: '관객', seed: 1 }; seeds.set(d.id, d); addMemo(d, false); });
   boards.forEach(drawBoard);
   Net.watchDel(AR.MEMOS, seeds, id => removeMemo(id));
   S.subs.push(Net.listen(AR.MEMOS, { limit: CAP * 2 }, {
