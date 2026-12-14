@@ -500,6 +500,7 @@ function maskId(s) {
   s = s.replace(/\d{2,4}\s?년생/g, H);
   s = s.replace(/01[0-9][-\s.]?\d{3,4}[-\s.]?\d{4}/g, H);
   s = s.replace(/@[A-Za-z0-9_.]{3,}/g, H);
+  s = s.replace(/(?<![A-Za-z0-9_.])(?=[A-Za-z0-9_.]*[_.\d])(?=[A-Za-z0-9_.]*[A-Za-z])[A-Za-z0-9_.]{4,}/g, H); // 인스타 계정처럼 보이는 아이디
   return s;
 }
 function clean(s, max) {
