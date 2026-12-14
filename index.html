@@ -504,7 +504,7 @@ function maskId(s) {
   return s;
 }
 /* 운영자가 삭제한 글 (모든 화면·목록·검색에서 제외) */
-const BLOCKED = ['mxj9af716s0gjc', 'mxlbqp7pgg2six', 'mxlbst6a17yoh3', 'mxj9o9qyvs6w40', 'mxkf8ub0toml4c', 'mxkfc8bb1ntnp1'];
+const BLOCKED = ['mxj9af716s0gjc', 'mxlbqp7pgg2six', 'mxlbst6a17yoh3', 'mxj9o9qyvs6w40', 'mxkf8ub0toml4c', 'mxkfc8bb1ntnp1', 'mxgpi6yrertcrn'];
 function clean(s, max) {
   s = String(s || '').replace(/[\u0000-\u0008\u000B-\u001F​-‏‪-‮⁠-⁯]/g, '').slice(0, max);
   BAD.forEach(w => { s = s.split(w).join('♡'.repeat(Math.min(3, w.length))); });
