@@ -503,6 +503,8 @@ function maskId(s) {
   s = s.replace(/(?<![A-Za-z0-9_.])(?=[A-Za-z0-9_.]*[_.\d])(?=[A-Za-z0-9_.]*[A-Za-z])[A-Za-z0-9_.]{4,}/g, H); // 인스타 계정처럼 보이는 아이디
   return s;
 }
+/* 운영자가 삭제한 글 (모든 화면·목록·검색에서 제외) */
+const BLOCKED = ['mxj9af716s0gjc', 'mxlbqp7pgg2six', 'mxlbst6a17yoh3', 'mxj9o9qyvs6w40', 'mxkf8ub0toml4c', 'mxkfc8bb1ntnp1'];
 function clean(s, max) {
   s = String(s || '').replace(/[\u0000-\u0008\u000B-\u001F​-‏‪-‮⁠-⁯]/g, '').slice(0, max);
   BAD.forEach(w => { s = s.split(w).join('♡'.repeat(Math.min(3, w.length))); });
@@ -999,7 +1001,7 @@ const SB = {
 };
 const Net = {
   db: null, room: null, user: null, uid: null, admin: false, canWrite: true, ready: false,
-  mine: new Set(LS.get('mine', [])), hidden: new Set(LS.get('hidden', [])),
+  mine: new Set(LS.get('mine', [])), hidden: new Set(LS.get('hidden', []).concat(BLOCKED)),
   waiters: [], local: {}, localSubs: {}, dels: new Map(),
   get shared() { return SB.ok || !!this.db; },
   async init() {
